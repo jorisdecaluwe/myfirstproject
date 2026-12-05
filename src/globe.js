@@ -811,17 +811,16 @@ export function createGlobe(canvas, labelHost) {
     placePos.set(ecf.x * SCALE, ecf.z * SCALE, -ecf.y * SCALE);
     placeMark.position.copy(placePos);
     placeMark.visible = true;
-    const offset = placePos.clone().normalize();
-    placeFly = {
-      t: 0,
-      from: camera.position.clone(),
-      fromTarget: controls.target.clone(),
-      offset,
-      distance: 2.6,
-    };
-    fly = null;
-    follow = false;
+    frameObject(placePos, poseCam, poseTarget);
     idle = 0;
+    controls.autoRotate = false;
+    camera.position.copy(poseCam);
+    controls.target.copy(poseTarget);
+    camera.lookAt(controls.target);
+    controls.update();
+    fly = null;
+    placeFly = null;
+    follow = false;
   }
 
   function viewShift(standOff) {
@@ -893,6 +892,8 @@ export function createGlobe(canvas, labelHost) {
   function resetView() {
     follow = false;
     fly = null;
+    placeFly = null;
+    placeMark.visible = false;
     controls.target.set(0, 0, 0);
     camera.position.set(11.2, 6.4, 11.2);
     controls.update();

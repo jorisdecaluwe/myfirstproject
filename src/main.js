@@ -587,24 +587,46 @@ els.search.addEventListener('input', () => {
   }, 80);
 });
 
-document.querySelector('#place-here').addEventListener('click', () => {
+function showObservation(lat, lon) {
+  els.placeLat.value = lat.toFixed(4);
+  els.placeLon.value = lon.toFixed(4);
+  state.place = { latitude: lat, longitude: lon };
+  setMenu(false);
+  globe.setPlace(lat, lon);
+  syncFollowButton();
+  const message = `Observing from ${lat.toFixed(2)}°, ${lon.toFixed(2)}°.`;
+  els.placeStatus.textContent = message;
+  els.status.hidden = false;
+  els.status.textContent = message;
+  window.setTimeout(() => {
+    if (els.status.textContent === message) els.status.hidden = true;
+  }, 4200);
+}
+
+function askObservation() {
   if (!navigator.geolocation) {
     els.placeStatus.textContent = 'This browser has no location. Enter the coordinates instead.';
+    setMenu(true);
     return;
   }
+  els.status.hidden = false;
+  els.status.textContent = 'Asking this device for its location…';
   els.placeStatus.textContent = 'Asking this device for its location…';
   navigator.geolocation.getCurrentPosition(
-    (position) => {
-      els.placeLat.value = position.coords.latitude.toFixed(4);
-      els.placeLon.value = position.coords.longitude.toFixed(4);
-      els.placeStatus.textContent = 'Location filled in. Find passes when you are ready.';
-    },
+    (position) => showObservation(position.coords.latitude, position.coords.longitude),
     () => {
-      els.placeStatus.textContent = 'This browser did not share a location. Enter the coordinates instead.';
+      const message = 'This browser did not share a location. Enter the coordinates instead.';
+      els.placeStatus.textContent = message;
+      els.status.hidden = false;
+      els.status.textContent = message;
+      setMenu(true);
     },
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
   );
-});
+}
+
+document.querySelector('#place-here').addEventListener('click', askObservation);
+document.querySelector('#observe').addEventListener('click', askObservation);
 els.placeFind.addEventListener('click', () => {
   runPlaceSearch();
 });
