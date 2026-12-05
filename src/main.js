@@ -1,0 +1,743 @@
+import {
+  CATEGORIES,
+  LAUNCH_SITES,
+  OBJECT_TYPES,
+  OPS_STATUS,
+  ORBITS,
+  OWNERS,
+  categoryById,
+  loadCatalog,
+} from './catalog.js';
+import { createGlobe } from './globe.js';
+import { findPasses } from './passes.js';
+
+const canvas = document.querySelector('#scene');
+const labels = document.querySelector('#labels');
+const globe = createGlobe(canvas, labels);
+
+const els = {
+  loader: document.querySelector('#loader'),
+  loaderMsg: document.querySelector('#loader-msg'),
+  status: document.querySelector('#status'),
+  search: document.querySelector('#search'),
+  categories: document.querySelector('#categories'),
+  orbits: document.querySelector('#orbits'),
+  list: document.querySelector('#list'),
+  resultCount: document.querySelector('#result-count'),
+  quick: document.querySelector('#quick'),
+  detail: document.querySelector('#detail'),
+  clock: document.querySelector('#clock'),
+  range: document.querySelector('#range'),
+  tooltip: document.querySelector('#tooltip'),
+  pause: document.querySelector('#pause'),
+  follow: document.querySelector('#follow'),
+  passList: document.querySelector('#pass-list'),
+  passCount: document.querySelector('#pass-count'),
+  placeLat: document.querySelector('#place-lat'),
+  placeLon: document.querySelector('#place-lon'),
+  placeFind: document.querySelector('#place-find'),
+  placeStatus: document.querySelector('#place-status'),
+  placeList: document.querySelector('#place-list'),
+  notify: document.querySelector('#notify'),
+  notifySummary: document.querySelector('#notify-summary'),
+  notifyEmail: document.querySelector('#notify-email'),
+  notifyPhone: document.querySelector('#notify-phone'),
+  notifyMail: document.querySelector('#notify-mail'),
+  notifySms: document.querySelector('#notify-sms'),
+};
+
+const enabledCats = new Set(CATEGORIES.map((c) => c.id));
+const enabledOrbits = new Set(ORBITS.map((o) => o.id));
+const state = {
+  sats: [],
+  query: '',
+  selected: null,
+  hovered: null,
+  sim: Date.now(),
+  speed: 1,
+  paused: false,
+  revealed: false,
+  catalogDone: false,
+  satcatFor: null,
+  place: null,
+  alert: null,
+};
+
+const QUICK = [
+  { label: 'ISS', test: (s) => s.norad === 25544 },
+  { label: 'Tiangong', test: (s) => s.norad === 48274 },
+  { label: 'Hubble', test: (s) => s.norad === 20580 },
+  { label: 'GPS', test: (s) => /GPS|NAVSTAR/i.test(s.name) && s.category === 'navigation' },
+];
+
+function formatKm(value, digits = 0) {
+  if (!Number.isFinite(value)) return '—';
+  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits })} km`;
+}
+
+function formatLatLon(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '—';
+  const ns = lat >= 0 ? 'N' : 'S';
+  const ew = lon >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(2)}° ${ns}  ${Math.abs(lon).toFixed(2)}° ${ew}`;
+}
+
+function epochDate(iso) {
+  if (!iso) return null;
+  return new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
+}
+
+function ageOf(iso) {
+  const date = epochDate(iso);
+  if (!date) return '—';
+  const hours = (Date.now() - date.getTime()) / 36e5;
+  if (hours < 48) return `${hours.toFixed(1)} hours ago`;
+  return `${(hours / 24).toFixed(1)} days ago`;
+}
+
+function matches(sat) {
+  if (!enabledCats.has(sat.category) || !enabledOrbits.has(sat.regime)) return false;
+  if (!state.query) return true;
+  const q = state.query.toLowerCase();
+  return (
+    sat.name.toLowerCase().includes(q) ||
+    String(sat.norad).includes(q) ||
+    sat.objectId.toLowerCase().includes(q)
+  );
+}
+
+function applyVisibility() {
+  for (const sat of state.sats) sat.visible = matches(sat);
+}
+
+function filtered() {
+  const list = state.sats.filter((sat) => sat.visible);
+  const q = state.query.toLowerCase();
+  list.sort((a, b) => {
+    if (q) {
+      const as = a.name.toLowerCase().startsWith(q) || String(a.norad).startsWith(q) ? 0 : 1;
+      const bs = b.name.toLowerCase().startsWith(q) || String(b.norad).startsWith(q) ? 0 : 1;
+      if (as !== bs) return as - bs;
+    }
+    const ac = CATEGORIES.findIndex((c) => c.id === a.category);
+    const bc = CATEGORIES.findIndex((c) => c.id === b.category);
+    if (ac !== bc) return ac - bc;
+    return a.name.localeCompare(b.name);
+  });
+  return list;
+}
+
+function renderChips() {
+  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
+  for (const sat of state.sats) counts[sat.category] = (counts[sat.category] || 0) + 1;
+  els.categories.replaceChildren(
+    ...CATEGORIES.map((cat) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(enabledCats.has(cat.id)));
+      const swatch = document.createElement('i');
+      swatch.style.background = cat.color;
+      swatch.style.color = cat.color;
+      const name = document.createElement('span');
+      name.textContent = cat.label;
+      const count = document.createElement('b');
+      count.textContent = counts[cat.id] ? counts[cat.id].toLocaleString('en-US') : '0';
+      button.append(swatch, name, count);
+      button.addEventListener('click', (event) => {
+        if (event.shiftKey) {
+          enabledCats.clear();
+          enabledCats.add(cat.id);
+        } else if (enabledCats.has(cat.id)) enabledCats.delete(cat.id);
+        else enabledCats.add(cat.id);
+        renderChips();
+        refreshList();
+      });
+      return button;
+    }),
+  );
+}
+
+function renderOrbits() {
+  els.orbits.replaceChildren(
+    ...ORBITS.map((orbit) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(enabledOrbits.has(orbit.id)));
+      button.innerHTML = `${orbit.label}<small>${orbit.hint}</small>`;
+      button.addEventListener('click', () => {
+        if (enabledOrbits.has(orbit.id)) enabledOrbits.delete(orbit.id);
+        else enabledOrbits.add(orbit.id);
+        renderOrbits();
+        refreshList();
+      });
+      return button;
+    }),
+  );
+}
+
+function renderQuick() {
+  els.quick.replaceChildren(
+    ...QUICK.map((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = item.label;
+      button.addEventListener('click', () => {
+        const sat = state.sats.find(item.test);
+        if (!sat) return;
+        enabledCats.add(sat.category);
+        enabledOrbits.add(sat.regime);
+        renderChips();
+        renderOrbits();
+        select(sat, true);
+      });
+      return button;
+    }),
+  );
+}
+
+function refreshList() {
+  applyVisibility();
+  const list = filtered();
+  const shown = list.slice(0, 80);
+  els.resultCount.textContent = `${list.length.toLocaleString('en-US')} / ${state.sats.length.toLocaleString('en-US')}`;
+  if (!shown.length) {
+    els.list.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: 'Nothing matches these filters.' }));
+    return;
+  }
+  const nodes = shown.map((sat) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    if (state.selected?.norad === sat.norad) button.setAttribute('aria-current', 'true');
+    const swatch = document.createElement('i');
+    swatch.style.background = sat.color;
+    const name = document.createElement('strong');
+    name.textContent = sat.name;
+    const meta = document.createElement('span');
+    const cat = categoryById(sat.category);
+    meta.textContent = `${cat?.label ?? sat.category} · ${sat.regime.toUpperCase()} · ${Math.round(sat.perigee).toLocaleString('en-US')}–${Math.round(sat.apogee).toLocaleString('en-US')} km`;
+    button.append(swatch, name, meta);
+    button.addEventListener('click', () => select(sat, true));
+    return button;
+  });
+  if (list.length > shown.length) {
+    const more = document.createElement('p');
+    more.className = 'empty';
+    more.textContent = `Showing ${shown.length} of ${list.length.toLocaleString('en-US')}. Search to narrow the list.`;
+    nodes.push(more);
+  }
+  els.list.replaceChildren(...nodes);
+}
+
+function drawSchematic(sat) {
+  const svg = document.querySelector('#schematic');
+  const re = 6378;
+  const ra = Math.max(re + sat.apogee, re + 160);
+  const rp = Math.max(re + sat.perigee, re * 0.2);
+  const fit = 78 / ra;
+  const earth = re * fit;
+  const apo = ra * fit;
+  const peri = rp * fit;
+  const cx = 78;
+  const cy = 64;
+  const rx = (apo + peri) / 2;
+  const ox = cx + (apo - peri) / 2;
+  svg.replaceChildren();
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (name, attrs) => {
+    const node = document.createElementNS(ns, name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  svg.append(
+    el('ellipse', { cx: ox, cy, rx, ry: rx * Math.cos((sat.incl * Math.PI) / 180) * 0.35 + rx * 0.15, fill: 'none', stroke: '#e4c27a', 'stroke-width': '1.2' }),
+    el('circle', { cx, cy, r: earth, fill: '#16304a', stroke: '#8eb7e6', 'stroke-width': '1' }),
+    el('circle', { cx: ox + rx, cy, r: '3.2', fill: '#f4f0e8' }),
+    el('text', { x: '8', y: '18', fill: '#a39c91', 'font-size': '11', 'font-family': 'Courier New, Courier, monospace' }),
+  );
+  svg.lastChild.textContent = `${sat.regime.toUpperCase()} · inclination ${sat.incl.toFixed(1)}°`;
+}
+
+function fillSheet(host, rows) {
+  host.replaceChildren(
+    ...rows.map(([term, value]) => {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = term;
+      dd.textContent = value;
+      row.append(dt, dd);
+      return row;
+    }),
+  );
+}
+
+const REGIME_NAME = {
+  leo: 'low Earth orbit',
+  meo: 'medium Earth orbit',
+  geo: 'geosynchronous orbit',
+  heo: 'a highly elliptical orbit',
+};
+
+function renderDetail(live) {
+  const sat = state.selected;
+  if (!sat) {
+    els.detail.hidden = true;
+    return;
+  }
+  els.detail.hidden = false;
+  const cat = categoryById(sat.category);
+  document.querySelector('#d-cat').textContent = cat?.label ?? sat.category;
+  document.querySelector('#d-name').textContent = sat.name;
+  document.querySelector('#d-id').textContent = `NORAD ${sat.norad} · ${sat.objectId || 'no designator'}`;
+  document.querySelector('#d-summary').textContent = `${cat?.label ?? 'Object'} in ${REGIME_NAME[sat.regime] ?? sat.regime}. The position on the globe is an SGP4 propagation of the CelesTrak element set from ${ageOf(sat.epoch)}.`;
+  fillSheet(document.querySelector('#d-metrics'), [
+    ['Altitude', live ? formatKm(live.alt, 0) : '…'],
+    ['Speed', live ? `${live.speed.toFixed(2)} km/s` : '…'],
+    ['Ground track', live ? formatLatLon(live.lat, live.lon) : '…'],
+    ['Period', `${sat.periodMin.toFixed(1)} min`],
+  ]);
+  fillSheet(document.querySelector('#d-elements'), [
+    ['Apogee', formatKm(sat.apogee, 0)],
+    ['Perigee', formatKm(sat.perigee, 0)],
+    ['Inclination', `${sat.incl.toFixed(2)}°`],
+    ['Eccentricity', sat.ecc.toFixed(6)],
+    ['Semi-major axis', formatKm(sat.semiMajor, 0)],
+    ['Mean motion', `${sat.mm.toFixed(4)} rev/day`],
+    ['RAAN at epoch', `${sat.raan.toFixed(2)}°`],
+    ['Arg. of perigee', `${sat.argp.toFixed(2)}°`],
+    ['Element epoch', epochDate(sat.epoch)?.toISOString().replace('.000Z', 'Z').replace('T', ' ').replace('Z', ' UTC')],
+    ['Epoch age', ageOf(sat.epoch)],
+  ]);
+}
+
+async function loadSatcat(sat) {
+  const status = document.querySelector('#d-cat-status');
+  const host = document.querySelector('#d-satcat');
+  host.replaceChildren();
+  status.hidden = false;
+  status.textContent = 'Opening the satellite catalog…';
+  state.satcatFor = sat.norad;
+  try {
+    const res = await fetch(`/celestrak/satcat/records.php?CATNR=${sat.norad}&FORMAT=json`);
+    if (state.satcatFor !== sat.norad) return;
+    if (!res.ok) throw new Error('missing');
+    const data = await res.json();
+    const rec = Array.isArray(data) ? data[0] : data;
+    if (!rec || state.satcatFor !== sat.norad) throw new Error('missing');
+    status.hidden = true;
+    const owner = OWNERS[rec.OWNER] || rec.OWNER || '—';
+    const site = LAUNCH_SITES[rec.LAUNCH_SITE] || rec.LAUNCH_SITE || '—';
+    const kind = OBJECT_TYPES[rec.OBJECT_TYPE] || rec.OBJECT_TYPE || '—';
+    const ops = OPS_STATUS[rec.OPS_STATUS_CODE] || rec.OPS_STATUS_CODE || '—';
+    const rcs = Number(rec.RCS);
+    const center = rec.ORBIT_CENTER === 'EA' ? 'Earth' : rec.ORBIT_CENTER || '—';
+    const rows = [
+      ['Type', kind],
+      ['Status', ops],
+      ['Owner', owner],
+      ['Launch', rec.LAUNCH_DATE || '—'],
+      ['Launch site', site],
+      ['Orbit center', center],
+      ['Catalog period', rec.PERIOD ? `${rec.PERIOD} min` : '—'],
+      ['Catalog apogee', rec.APOGEE != null && rec.APOGEE !== '' ? `${rec.APOGEE} km` : '—'],
+      ['Catalog perigee', rec.PERIGEE != null && rec.PERIGEE !== '' ? `${rec.PERIGEE} km` : '—'],
+      ['Radar cross section', Number.isFinite(rcs) ? `${rcs.toLocaleString('en-US', { maximumFractionDigits: 1 })} m²` : '—'],
+    ];
+    if (rec.DECAY_DATE) rows.push(['Decay', rec.DECAY_DATE]);
+    fillSheet(host, rows);
+  } catch {
+    if (state.satcatFor !== sat.norad) return;
+    status.hidden = false;
+    status.textContent = 'No catalog record for this object.';
+  }
+}
+
+function renderPasses(passes, total) {
+  const list = passes || [];
+  els.passCount.textContent = state.sats.length ? (total ? total.toLocaleString('en-US') : 'None') : '—';
+  if (!list.length) {
+    els.passList.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = state.sats.length ? 'None in view right now.' : 'Waiting for the catalog.';
+    els.passList.append(empty);
+    return;
+  }
+  els.passList.replaceChildren(
+    ...list.map((pass) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const kind = document.createElement('em');
+      kind.textContent = pass.km < 10 ? 'Near miss' : 'Close pass';
+      const title = document.createElement('strong');
+      title.textContent = `${pass.a.name}  ·  ${pass.b.name}`;
+      const meta = document.createElement('span');
+      meta.textContent = `${pass.km.toFixed(0)} km · ${pass.closing ? 'closing' : 'moving apart'}`;
+      button.append(kind, title, meta);
+      button.addEventListener('click', () => select(pass.a, true));
+      return button;
+    }),
+  );
+}
+
+function clockLabel(ms, options) {
+  return new Date(ms).toLocaleString(undefined, options);
+}
+
+function readPlace() {
+  const latitude = Number(els.placeLat.value);
+  const longitude = Number(els.placeLon.value);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+  return { latitude, longitude };
+}
+
+function passText(pass, place) {
+  const where = `${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°`;
+  const peak = clockLabel(pass.peak, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rise = clockLabel(pass.rise, { hour: '2-digit', minute: '2-digit' });
+  const set = clockLabel(pass.set, { hour: '2-digit', minute: '2-digit' });
+  return [
+    `Orbita — ${pass.sat.name} passes over ${where}`,
+    `NORAD ${pass.sat.norad}`,
+    `Highest ${peak}, ${Math.round(pass.maxEl)}° up`,
+    `From ${rise} to ${set}`,
+  ].join('\n');
+}
+
+function openLink(url) {
+  const link = document.createElement('a');
+  link.href = url;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+function renderNotify() {
+  const pass = state.alert;
+  const place = state.place;
+  if (!pass || !place) {
+    els.notify.hidden = true;
+    return;
+  }
+  const text = passText(pass, place);
+  const subject = text.split('\n')[0];
+  const email = els.notifyEmail.value.trim();
+  const phone = els.notifyPhone.value.replace(/[^\d+]/g, '');
+  els.notify.hidden = false;
+  els.notifySummary.textContent = `${pass.sat.name} · highest ${clockLabel(pass.peak, { hour: '2-digit', minute: '2-digit' })} · ${Math.round(pass.maxEl)}° up`;
+  els.notifyMail.dataset.url = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  els.notifySms.dataset.url = `sms:${phone}?&body=${encodeURIComponent(text)}`;
+}
+
+function renderPlaceList(passes) {
+  const shown = passes.slice(0, 8);
+  if (!shown.length) {
+    els.placeList.replaceChildren();
+    return;
+  }
+  els.placeList.replaceChildren(
+    ...shown.map((pass) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      if (state.alert?.sat.norad === pass.sat.norad) button.setAttribute('aria-current', 'true');
+      const kind = document.createElement('em');
+      kind.textContent = `${Math.round(pass.maxEl)}° up`;
+      const title = document.createElement('strong');
+      title.textContent = pass.sat.name;
+      const meta = document.createElement('span');
+      const rise = clockLabel(pass.rise, { hour: '2-digit', minute: '2-digit' });
+      const set = clockLabel(pass.set, { hour: '2-digit', minute: '2-digit' });
+      meta.textContent = `${clockLabel(pass.peak, { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${rise}–${set}`;
+      button.append(kind, title, meta);
+      button.addEventListener('click', () => {
+        state.alert = pass;
+        renderPlaceList(passes);
+        renderNotify();
+        select(pass.sat, true);
+      });
+      return button;
+    }),
+  );
+}
+
+let placeToken = 0;
+
+async function runPlaceSearch() {
+  const place = readPlace();
+  if (!place) {
+    els.placeStatus.textContent = 'Enter a latitude from -90 to 90 and a longitude from -180 to 180.';
+    return;
+  }
+  if (!state.sats.length) {
+    els.placeStatus.textContent = 'The catalog is still loading.';
+    return;
+  }
+  const pool = state.sats.filter((sat) => sat.visible && sat.regime !== 'geo');
+  if (!pool.length) {
+    els.placeStatus.textContent = 'Turn a collection on first. Geostationary objects stay in one spot, so they are skipped.';
+    return;
+  }
+  const token = placeToken + 1;
+  placeToken = token;
+  state.place = place;
+  state.alert = null;
+  els.notify.hidden = true;
+  els.placeList.replaceChildren();
+  els.placeFind.disabled = true;
+  els.placeStatus.textContent = 'Checking orbits…';
+  globe.setPlace(place.latitude, place.longitude);
+  try {
+    const passes = await findPasses({
+      sats: pool,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      shouldStop: () => token !== placeToken,
+      onProgress: (message) => {
+        if (token === placeToken) els.placeStatus.textContent = message;
+      },
+    });
+    if (token !== placeToken) return;
+    state.alert = passes[0] || null;
+    renderPlaceList(passes);
+    renderNotify();
+    const extra = passes.length > 8 ? ` Showing the 8 soonest of ${passes.length.toLocaleString('en-US')}.` : '';
+    els.placeStatus.textContent = passes.length
+      ? `${passes.length.toLocaleString('en-US')} object${passes.length === 1 ? '' : 's'} cross that spot in the next 12 hours.${extra}`
+      : 'Nothing in the current collections crosses that spot in the next 12 hours.';
+  } catch {
+    if (token === placeToken) els.placeStatus.textContent = 'The pass search stopped. Try again.';
+  } finally {
+    if (token === placeToken) els.placeFind.disabled = false;
+  }
+}
+
+function select(sat, fly) {
+  state.selected = sat;
+  els.follow.setAttribute('aria-pressed', 'false');
+  globe.setFollow(false);
+  renderDetail(null);
+  drawSchematic(sat);
+  refreshList();
+  loadSatcat(sat);
+  if (fly) globe.focus(sat, new Date(state.sim));
+}
+
+function clearSelection() {
+  state.selected = null;
+  state.satcatFor = null;
+  els.detail.hidden = true;
+  els.follow.setAttribute('aria-pressed', 'false');
+  globe.setFollow(false);
+  refreshList();
+}
+
+function clockString(date) {
+  const day = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+  const time = date.toLocaleTimeString('en-GB', { hour12: false, timeZone: 'UTC' });
+  return `${day} ${time} UTC`;
+}
+
+document.querySelector('#cat-all').addEventListener('click', () => {
+  for (const cat of CATEGORIES) enabledCats.add(cat.id);
+  renderChips();
+  refreshList();
+});
+document.querySelector('#cat-none').addEventListener('click', () => {
+  enabledCats.clear();
+  renderChips();
+  refreshList();
+});
+document.querySelector('#orbit-all').addEventListener('click', () => {
+  for (const orbit of ORBITS) enabledOrbits.add(orbit.id);
+  renderOrbits();
+  refreshList();
+});
+document.querySelector('#orbit-none').addEventListener('click', () => {
+  enabledOrbits.clear();
+  renderOrbits();
+  refreshList();
+});
+
+let searchTimer = 0;
+els.search.addEventListener('input', () => {
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    state.query = els.search.value.trim();
+    refreshList();
+  }, 80);
+});
+
+document.querySelector('#place-here').addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    els.placeStatus.textContent = 'This browser has no location. Enter the coordinates instead.';
+    return;
+  }
+  els.placeStatus.textContent = 'Asking this device for its location…';
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      els.placeLat.value = position.coords.latitude.toFixed(4);
+      els.placeLon.value = position.coords.longitude.toFixed(4);
+      els.placeStatus.textContent = 'Location filled in. Find passes when you are ready.';
+    },
+    () => {
+      els.placeStatus.textContent = 'This browser did not share a location. Enter the coordinates instead.';
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+  );
+});
+els.placeFind.addEventListener('click', () => {
+  runPlaceSearch();
+});
+els.notifyEmail.addEventListener('input', renderNotify);
+els.notifyPhone.addEventListener('input', renderNotify);
+els.notifyMail.addEventListener('click', () => {
+  if (els.notifyMail.dataset.url) openLink(els.notifyMail.dataset.url);
+});
+els.notifySms.addEventListener('click', () => {
+  if (els.notifySms.dataset.url) openLink(els.notifySms.dataset.url);
+});
+
+els.pause.addEventListener('click', () => {
+  state.paused = !state.paused;
+  els.pause.setAttribute('aria-pressed', String(state.paused));
+  els.pause.textContent = state.paused ? 'Play' : 'Pause';
+});
+document.querySelector('#speeds').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  state.speed = Number(button.dataset.speed);
+  for (const node of document.querySelectorAll('#speeds button')) {
+    node.setAttribute('aria-pressed', String(node === button));
+  }
+});
+document.querySelector('#now').addEventListener('click', () => {
+  state.sim = Date.now();
+  state.paused = false;
+  els.pause.setAttribute('aria-pressed', 'false');
+  els.pause.textContent = 'Pause';
+});
+document.querySelector('#reset-view').addEventListener('click', () => {
+  globe.resetView();
+  els.follow.setAttribute('aria-pressed', 'false');
+});
+document.querySelector('#close').addEventListener('click', clearSelection);
+document.querySelector('#focus').addEventListener('click', () => {
+  if (state.selected) globe.focus(state.selected, new Date(state.sim));
+});
+els.follow.addEventListener('click', () => {
+  if (!state.selected) return;
+  const next = !globe.isFollowing();
+  globe.setFollow(next);
+  els.follow.setAttribute('aria-pressed', String(next));
+});
+
+canvas.addEventListener('pointerdown', () => globe.poke());
+canvas.addEventListener('wheel', () => globe.poke(), { passive: true });
+canvas.addEventListener('pointermove', (event) => {
+  const sat = globe.pick(event.clientX, event.clientY);
+  state.hovered = sat?.norad ?? null;
+  canvas.style.cursor = sat ? 'pointer' : 'grab';
+  if (!sat) {
+    els.tooltip.hidden = true;
+    return;
+  }
+  els.tooltip.hidden = false;
+  els.tooltip.style.left = `${event.clientX + 14}px`;
+  els.tooltip.style.top = `${event.clientY + 14}px`;
+  els.tooltip.innerHTML = `<strong></strong><span></span>`;
+  els.tooltip.querySelector('strong').textContent = sat.name;
+  els.tooltip.querySelector('span').textContent = `NORAD ${sat.norad}`;
+});
+canvas.addEventListener('pointerleave', () => {
+  state.hovered = null;
+  els.tooltip.hidden = true;
+});
+canvas.addEventListener('click', (event) => {
+  const sat = globe.pick(event.clientX, event.clientY);
+  if (sat) select(sat, false);
+});
+canvas.addEventListener('dblclick', (event) => {
+  const sat = globe.pick(event.clientX, event.clientY);
+  if (sat) select(sat, true);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === '/' && document.activeElement !== els.search) {
+    event.preventDefault();
+    els.search.focus();
+  } else if (event.key === 'Escape') {
+    if (document.activeElement === els.search && els.search.value) {
+      els.search.value = '';
+      state.query = '';
+      refreshList();
+    } else clearSelection();
+  }
+});
+window.addEventListener('resize', () => globe.resize());
+
+renderOrbits();
+renderChips();
+renderQuick();
+
+let last = performance.now();
+let metricTick = 0;
+let passTick = 1;
+function frame(now) {
+  const realDt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!state.paused) state.sim += realDt * state.speed * 1000;
+  const date = new Date(state.sim);
+  const live = globe.update(date, state.paused ? 0 : state.speed, state.selected?.norad, state.hovered);
+  els.clock.textContent = clockString(date);
+  els.range.textContent = `${Math.round(globe.cameraRangeKm()).toLocaleString('en-US')} km out`;
+  if (state.hovered && live.hovered && !els.tooltip.hidden) {
+    const span = els.tooltip.querySelector('span');
+    if (span && live.hovered.alt != null) {
+      span.textContent = `NORAD ${live.hovered.sat.norad} · ${formatKm(live.hovered.alt, 0)}`;
+    }
+  }
+  metricTick += realDt;
+  if (state.selected && metricTick > 0.2) {
+    metricTick = 0;
+    renderDetail(live.selected);
+  }
+  passTick += realDt;
+  if (passTick > 0.45) {
+    passTick = 0;
+    renderPasses(live.passes, live.passTotal);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+loadCatalog((sats, meta) => {
+  state.sats = sats;
+  globe.setSatellites(sats);
+  refreshList();
+  renderChips();
+  els.loaderMsg.textContent = `${meta.message} · ${meta.count.toLocaleString('en-US')} objects`;
+  if (!state.revealed && sats.length) {
+    state.revealed = true;
+    els.loader.classList.add('is-done');
+  }
+  state.catalogDone = meta.done;
+  if (meta.done && !sats.length) {
+    els.loader.classList.remove('is-done');
+    els.loaderMsg.textContent = 'The catalog could not be reached. Refresh to try again.';
+    els.status.hidden = true;
+    return;
+  }
+  if (meta.done) {
+    els.status.hidden = false;
+    els.status.textContent = `${meta.count.toLocaleString('en-US')} objects in the catalog`;
+    window.setTimeout(() => {
+      els.status.hidden = true;
+    }, 4200);
+  } else {
+    els.status.hidden = false;
+    els.status.textContent = `Loading catalog · ${meta.count.toLocaleString('en-US')} so far`;
+  }
+}).catch(() => {
+  els.loaderMsg.textContent = 'The catalog could not be reached. Refresh to try again.';
+});

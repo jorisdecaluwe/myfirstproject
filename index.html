@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbita — objects in Earth orbit</title>
+    <meta
+      name="description"
+      content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/",
+          "satellite.js": "/vendor/satellite.js/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+      <div id="labels"></div>
+
+      <aside class="panel" id="panel">
+        <header class="brand">
+          <p class="eyebrow">Live orbital atlas</p>
+          <h1>Orbi<em>ta</em></h1>
+          <p class="lede">Satellites, stations, and debris, propagated from the public catalog and drawn around Earth.</p>
+        </header>
+
+        <label class="search">
+          <span>Search</span>
+          <input id="search" type="search" placeholder="Name, NORAD id, or 1998-067A" autocomplete="off" />
+        </label>
+
+        <div class="quick" id="quick"></div>
+
+        <section class="place">
+          <div class="section-head">
+            <h2>Over a place</h2>
+          </div>
+          <p class="hint">Find an object that crosses a spot in the next 12 hours, at least 10° up. Mail and text open your own apps with that pass filled in.</p>
+          <div class="place-grid">
+            <label>Latitude<input id="place-lat" inputmode="decimal" placeholder="50.85" autocomplete="off" /></label>
+            <label>Longitude<input id="place-lon" inputmode="decimal" placeholder="4.35" autocomplete="off" /></label>
+          </div>
+          <div class="actions place-actions">
+            <button type="button" id="place-here">This device</button>
+            <button type="button" id="place-find">Find passes</button>
+          </div>
+          <p class="hint" id="place-status"></p>
+          <div id="place-list" class="pass-list"></div>
+          <div class="notify" id="notify" hidden>
+            <p class="hint" id="notify-summary"></p>
+            <div class="notify-row">
+              <input id="notify-email" type="email" placeholder="Email address" autocomplete="email" />
+              <button type="button" id="notify-mail">Mail</button>
+            </div>
+            <div class="notify-row">
+              <input id="notify-phone" type="tel" placeholder="Phone number" autocomplete="tel" />
+              <button type="button" id="notify-sms">Text</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>Collection</h2>
+            <div class="text-buttons">
+              <button type="button" id="cat-all">All</button>
+              <button type="button" id="cat-none">None</button>
+            </div>
+          </div>
+          <p class="hint">Click to toggle. Shift-click to show one collection.</p>
+          <div class="chips" id="categories"></div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>Orbit</h2>
+            <div class="text-buttons">
+              <button type="button" id="orbit-all">All</button>
+              <button type="button" id="orbit-none">None</button>
+            </div>
+          </div>
+          <div class="segment" id="orbits"></div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>Close passes</h2>
+            <p id="pass-count" class="count">—</p>
+          </div>
+          <p class="hint">Visible objects within 40 km that are moving past each other. Docked modules, and satellites sharing a slot, are left out.</p>
+          <div id="pass-list" class="pass-list"></div>
+        </section>
+
+        <section class="results">
+          <div class="section-head">
+            <h2>In view</h2>
+            <p id="result-count" class="count">—</p>
+          </div>
+          <div id="list" class="list"></div>
+        </section>
+
+        <footer class="sources">
+          <h2>Sources</h2>
+          <ul>
+            <li>
+              <a href="https://celestrak.org/NORAD/elements/" target="_blank" rel="noreferrer">CelesTrak GP data</a>
+              — orbital elements for the satellites, stations, and debris
+            </li>
+            <li>
+              <a href="https://celestrak.org/satcat/" target="_blank" rel="noreferrer">CelesTrak SATCAT</a>
+              — owner, launch date, status, and object type
+            </li>
+            <li>
+              <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noreferrer">satellite.js</a>
+              — SGP4 propagation of those elements into positions
+            </li>
+            <li>
+              Earth imagery: NASA Blue Marble and night lights, with a cloud map from the
+              <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js</a>
+              examples
+            </li>
+          </ul>
+          <p>Drag the globe, scroll to zoom, click a point.</p>
+        </footer>
+      </aside>
+
+      <article class="detail" id="detail" hidden>
+        <button class="close" id="close" type="button" aria-label="Close details">Close</button>
+        <p class="eyebrow" id="d-cat">Object</p>
+        <h2 id="d-name">—</h2>
+        <p class="identity" id="d-id"></p>
+        <p class="hint" id="d-summary"></p>
+        <div class="actions">
+          <button type="button" id="focus">Fly to</button>
+          <button type="button" id="follow">Track</button>
+        </div>
+        <dl class="metrics" id="d-metrics"></dl>
+        <svg id="schematic" class="schematic" viewBox="0 0 220 128" aria-hidden="true"></svg>
+        <h3>Orbital elements</h3>
+        <dl class="sheet" id="d-elements"></dl>
+        <h3>Catalog record</h3>
+        <p class="hint" id="d-cat-status">Opening the satellite catalog…</p>
+        <dl class="sheet" id="d-satcat"></dl>
+      </article>
+
+      <div class="tooltip" id="tooltip" hidden></div>
+
+      <div class="dock">
+        <button type="button" id="pause" aria-pressed="false">Pause</button>
+        <time id="clock">—</time>
+        <div class="speeds" id="speeds">
+          <button type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button type="button" data-speed="30">30×</button>
+          <button type="button" data-speed="120">120×</button>
+          <button type="button" data-speed="480">480×</button>
+        </div>
+        <button type="button" id="now">Now</button>
+        <button type="button" id="reset-view">Reset view</button>
+        <span id="range" class="range">—</span>
+      </div>
+
+      <p class="status" id="status" hidden></p>
+
+      <div class="loader" id="loader">
+        <div class="loader-card">
+          <div class="loader-orbit" aria-hidden="true"><span><b></b></span></div>
+          <p class="eyebrow">Orbita</p>
+          <h2>Gathering the catalog</h2>
+          <p id="loader-msg">Contacting CelesTrak…</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
