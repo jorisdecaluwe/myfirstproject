@@ -534,7 +534,7 @@ function select(sat, fly) {
   drawSchematic(sat);
   refreshList();
   loadSatcat(sat);
-  if (window.matchMedia('(max-width: 820px)').matches) setMenu(false);
+  setMenu(false);
   if (fly) globe.focus(sat, new Date(state.sim));
 }
 
@@ -705,6 +705,8 @@ window.addEventListener('keydown', (event) => {
       els.search.value = '';
       state.query = '';
       refreshList();
+    } else if (document.documentElement.dataset.menu === 'open') {
+      setMenu(false);
     } else clearSelection();
   }
 });

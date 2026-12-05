@@ -830,7 +830,7 @@ export function createGlobe(canvas, labelHost) {
     let left = 0;
     let right = width;
     const panel = document.querySelector('.panel');
-    if (panel) {
+    if (panel && document.documentElement.dataset.menu === 'open') {
       const box = panel.getBoundingClientRect();
       if (box.right > 24 && box.left < width * 0.5 && box.bottom > height * 0.55) left = Math.max(left, box.right);
     }
