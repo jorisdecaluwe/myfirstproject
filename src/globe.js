@@ -200,11 +200,12 @@ export function createGlobe(canvas, labelHost) {
   scene.add(new THREE.HemisphereLight(0x1c3358, 0x000000, 0.28));
 
   const loader = new THREE.TextureLoader();
-  const dayMap = loader.load('/textures/earth-day.jpg');
-  const nightMap = loader.load('/textures/earth-night.jpg');
-  const specMap = loader.load('/textures/earth-water.png');
-  const bumpMap = loader.load('/textures/earth-topology.png');
-  const cloudMap = loader.load('/textures/earth-clouds.png');
+  const textureUrl = (file) => new URL(`../public/textures/${file}`, import.meta.url).href;
+  const dayMap = loader.load(textureUrl('earth-day.jpg'));
+  const nightMap = loader.load(textureUrl('earth-night.jpg'));
+  const specMap = loader.load(textureUrl('earth-water.png'));
+  const bumpMap = loader.load(textureUrl('earth-topology.png'));
+  const cloudMap = loader.load(textureUrl('earth-clouds.png'));
   for (const tex of [dayMap, nightMap]) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;

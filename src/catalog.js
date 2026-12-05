@@ -138,7 +138,15 @@ function createRecord(rec, groupCat) {
 }
 
 async function fetchGroup(group) {
-  const res = await fetch(`/celestrak/NORAD/elements/gp.php?GROUP=${encodeURIComponent(group)}&FORMAT=json`);
+  const live = `/celestrak/NORAD/elements/gp.php?GROUP=${encodeURIComponent(group)}&FORMAT=json`;
+  const snap = new URL(`../data/gp-${group}.json`, import.meta.url);
+  let res = null;
+  try {
+    res = await fetch(live);
+  } catch {
+    res = null;
+  }
+  if (!res?.ok) res = await fetch(snap);
   if (!res.ok) throw new Error(`${group} ${res.status}`);
   const data = await res.json();
   if (!Array.isArray(data)) throw new Error(`${group} was not a catalog`);

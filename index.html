@@ -8,14 +8,14 @@
       name="description"
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="src/style.css" />
     <script type="importmap">
       {
         "imports": {
-          "three": "/vendor/three/build/three.module.js",
-          "three/addons/": "/vendor/three/examples/jsm/",
-          "satellite.js": "/vendor/satellite.js/dist/index.js"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+          "satellite.js": "https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/dist/index.js"
         }
       }
     </script>
@@ -178,6 +178,6 @@
         </div>
       </div>
     </div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="src/main.js"></script>
   </body>
 </html>
