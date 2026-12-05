@@ -9,7 +9,7 @@ import {
   loadCatalog,
 } from './catalog.js';
 import { createGlobe } from './globe.js';
-import { findPasses } from './passes.js';
+import { findObjectPasses, findPasses } from './passes.js';
 
 const canvas = document.querySelector('#scene');
 const labels = document.querySelector('#labels');
@@ -38,6 +38,8 @@ const els = {
   placeFind: document.querySelector('#place-find'),
   placeStatus: document.querySelector('#place-status'),
   placeList: document.querySelector('#place-list'),
+  visStatus: document.querySelector('#d-vis-status'),
+  visList: document.querySelector('#d-vis-list'),
   notify: document.querySelector('#notify'),
   notifySummary: document.querySelector('#notify-summary'),
   notifyEmail: document.querySelector('#notify-email'),
@@ -534,9 +536,85 @@ function select(sat, fly) {
   drawSchematic(sat);
   refreshList();
   loadSatcat(sat);
+  resetVisibility();
   setMenu(false);
   if (fly) globe.focus(sat, new Date(state.sim));
 }
+
+function resetVisibility() {
+  visToken += 1;
+  if (!els.visList) return;
+  els.visList.replaceChildren();
+  els.visStatus.textContent = 'From the place in the catalog, or from this device. Above 10° counts as visible.';
+}
+
+function utcStamp(ms) {
+  return clockString(new Date(ms)).replace(/:\d\d UTC$/, ' UTC');
+}
+
+function visibilityLine(pass) {
+  const high = `${Math.round(pass.maxEl)}° up`;
+  if (pass.spansAll) return `Above 10° for the next 24 hours · highest ${high}`;
+  if (pass.upNow) return `Up now until ${utcStamp(pass.set)} · highest ${high}`;
+  return `${utcStamp(pass.rise)} – ${utcStamp(pass.set)} · highest ${high}`;
+}
+
+let visToken = 0;
+
+function ensurePlace() {
+  const existing = readPlace();
+  if (existing) return Promise.resolve(existing);
+  if (!navigator.geolocation) return Promise.resolve(null);
+  els.visStatus.textContent = 'Asking this device for its location…';
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+        els.placeLat.value = latitude.toFixed(4);
+        els.placeLon.value = longitude.toFixed(4);
+        state.place = { latitude, longitude };
+        resolve(state.place);
+      },
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    );
+  });
+}
+
+async function checkVisibility() {
+  const sat = state.selected;
+  if (!sat) return;
+  const token = visToken + 1;
+  visToken = token;
+  els.visList.replaceChildren();
+  const place = await ensurePlace();
+  if (token !== visToken || state.selected?.norad !== sat.norad) return;
+  if (!place) {
+    els.visStatus.textContent = 'No location yet. Open the catalog and enter a latitude and longitude, or allow this device.';
+    return;
+  }
+  els.visStatus.textContent = `Checking the next 24 hours from ${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°…`;
+  const passes = await findObjectPasses({
+    sat,
+    latitude: place.latitude,
+    longitude: place.longitude,
+  });
+  if (token !== visToken || state.selected?.norad !== sat.norad) return;
+  const shown = passes.slice(0, 6);
+  const where = `${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°`;
+  const extra = passes.length > shown.length ? ` Showing 6 of ${passes.length}.` : '';
+  els.visStatus.textContent = shown.length
+    ? `${passes.length} time${passes.length === 1 ? '' : 's'} above 10° from ${where} in the next 24 hours.${extra}`
+    : `Not above 10° from ${where} in the next 24 hours.`;
+  els.visList.replaceChildren(
+    ...shown.map((pass) => Object.assign(document.createElement('p'), { className: 'hint', textContent: visibilityLine(pass) })),
+  );
+}
+
+document.querySelector('#d-visible').addEventListener('click', () => {
+  checkVisibility();
+});
 
 function clearSelection() {
   state.selected = null;

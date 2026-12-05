@@ -149,3 +149,77 @@ export async function findPasses({
 
   return [...nextByNorad.values()].sort((a, b) => a.peak - b.peak || b.maxEl - a.maxEl);
 }
+
+export async function findObjectPasses({
+  sat,
+  latitude,
+  longitude,
+  start = Date.now(),
+  hours = 24,
+  minElevation = 10,
+}) {
+  if (!sat?.satrec) return [];
+  const lat = latitude * DEG;
+  const lon = longitude * DEG;
+  const end = start + hours * 3600000;
+  const observer = { latitude: lat, longitude: lon, height: 0.05 };
+  await yieldThread();
+
+  if (sat.regime === 'geo') {
+    return coarsePasses(sat, observer, start, end, minElevation, 5 * 60 * 1000);
+  }
+
+  const windows = roughWindows(sat, lat, lon, start, end, gstime(new Date(start)));
+  const periodMs = Math.max(30, sat.periodMin || 90) * 60000;
+  const passes = [];
+  for (const window of windows) {
+    let from = window[0];
+    let rec;
+    try {
+      rec = structuredClone(sat.satrec);
+    } catch {
+      continue;
+    }
+    const el = elevationAt(rec, observer, new Date(from));
+    if (el != null && el >= minElevation) from = Math.max(start - periodMs, from - periodMs);
+    const found = refineWindow(sat, from, window[1], observer, minElevation);
+    for (const pass of found) {
+      if (pass.set < start || pass.rise > end) continue;
+      pass.upNow = pass.rise <= start + 60 * 1000;
+      passes.push(pass);
+    }
+  }
+  return passes.sort((a, b) => a.rise - b.rise || b.maxEl - a.maxEl);
+}
+
+function coarsePasses(sat, observer, start, end, minElevation, stepMs) {
+  let rec;
+  try {
+    rec = structuredClone(sat.satrec);
+  } catch {
+    return [];
+  }
+  const passes = [];
+  let run = null;
+  const flush = () => {
+    if (!run) return;
+    run.upNow = run.rise <= start + stepMs;
+    run.spansAll = run.upNow && run.set >= end - stepMs;
+    passes.push(run);
+    run = null;
+  };
+  for (let t = start; t <= end; t += stepMs) {
+    const el = elevationAt(rec, observer, new Date(t));
+    const up = el != null && el >= minElevation;
+    if (up) {
+      if (!run) run = { rise: t, peak: t, set: t, maxEl: el, sat };
+      else if (el > run.maxEl) {
+        run.maxEl = el;
+        run.peak = t;
+      }
+      if (run) run.set = t;
+    } else flush();
+  }
+  flush();
+  return passes;
+}
