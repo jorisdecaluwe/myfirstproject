@@ -487,6 +487,7 @@ async function runPlaceSearch() {
   els.placeFind.disabled = true;
   els.placeStatus.textContent = 'Checking orbits…';
   globe.setPlace(place.latitude, place.longitude);
+  syncFollowButton();
   try {
     const passes = await findPasses({
       sats: pool,
@@ -519,10 +520,16 @@ function setMenu(open) {
   menu.textContent = open ? 'Close' : 'Catalog';
 }
 
+function syncFollowButton() {
+  const on = globe.isFollowing();
+  els.follow.setAttribute('aria-pressed', String(on));
+  els.follow.textContent = on ? 'Tracking' : 'Track';
+}
+
 function select(sat, fly) {
   state.selected = sat;
-  els.follow.setAttribute('aria-pressed', 'false');
   globe.setFollow(false);
+  syncFollowButton();
   renderDetail(null);
   drawSchematic(sat);
   refreshList();
@@ -535,8 +542,8 @@ function clearSelection() {
   state.selected = null;
   state.satcatFor = null;
   els.detail.hidden = true;
-  els.follow.setAttribute('aria-pressed', 'false');
   globe.setFollow(false);
+  syncFollowButton();
   refreshList();
 }
 
@@ -635,7 +642,7 @@ document.querySelector('#now').addEventListener('click', () => {
 });
 document.querySelector('#reset-view').addEventListener('click', () => {
   globe.resetView();
-  els.follow.setAttribute('aria-pressed', 'false');
+  syncFollowButton();
 });
 document.querySelector('#close').addEventListener('click', clearSelection);
 document.querySelector('#focus').addEventListener('click', () => {
@@ -644,8 +651,9 @@ document.querySelector('#focus').addEventListener('click', () => {
 els.follow.addEventListener('click', () => {
   if (!state.selected) return;
   const next = !globe.isFollowing();
+  if (next) globe.focus(state.selected, new Date(state.sim));
   globe.setFollow(next);
-  els.follow.setAttribute('aria-pressed', String(next));
+  syncFollowButton();
 });
 
 canvas.addEventListener('pointerdown', (event) => {

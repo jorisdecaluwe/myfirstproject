@@ -184,7 +184,7 @@ export function createGlobe(canvas, labelHost) {
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
-  controls.minDistance = 1.18;
+  controls.minDistance = 0.04;
   controls.maxDistance = 48;
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.28;
@@ -374,6 +374,12 @@ export function createGlobe(canvas, labelHost) {
   const sunTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
+  const poseCam = new THREE.Vector3();
+  const poseTarget = new THREE.Vector3();
+  const poseRadial = new THREE.Vector3();
+  const poseRight = new THREE.Vector3();
+  const satScene = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
   let cursor = 0;
   let follow = false;
   let fly = null;
@@ -741,20 +747,17 @@ export function createGlobe(canvas, labelHost) {
       stemPos[5] = tmp.z;
       stemGeom.attributes.position.needsUpdate = true;
       stem.visible = true;
+      satScene.copy(tmp);
       const hidden = occluded(tmp);
       tagObject.visible = !hidden;
-      tagObject.position.copy(tmp);
+      tagObject.position.copy(satScene);
       tag.textContent = selectedSat.name;
       if (date.getTime() - orbitStamp > 4000) updateOrbit(selectedSat, date);
-      if (follow) controls.target.lerp(tmp, 0.18);
-      if (fly) {
-        fly.t = Math.min(1, fly.t + dt / 1.15);
-        const k = fly.t * fly.t * (3 - 2 * fly.t);
-        const distance = fly.distance;
-        const dest = tmp.clone().add(fly.offset.clone().multiplyScalar(distance));
-        camera.position.lerpVectors(fly.from, dest, k);
-        controls.target.lerpVectors(fly.fromTarget, tmp, k);
-        if (fly.t >= 1) fly = null;
+      frameObject(satScene, poseCam, poseTarget);
+      if (follow) {
+        camera.position.copy(poseCam);
+        controls.target.copy(poseTarget);
+        camera.lookAt(controls.target);
       }
     } else {
       marker.visible = false;
@@ -821,6 +824,42 @@ export function createGlobe(canvas, labelHost) {
     idle = 0;
   }
 
+  function viewShift(standOff) {
+    const width = canvas.clientWidth || 1;
+    const height = canvas.clientHeight || 1;
+    let left = 0;
+    let right = width;
+    const panel = document.querySelector('.panel');
+    if (panel) {
+      const box = panel.getBoundingClientRect();
+      if (box.right > 24 && box.left < width * 0.5 && box.bottom > height * 0.55) left = Math.max(left, box.right);
+    }
+    const detail = document.querySelector('#detail');
+    if (detail && !detail.hidden) {
+      const box = detail.getBoundingClientRect();
+      const sideCard = box.top < height * 0.2 && box.left > width * 0.4 && box.bottom > height * 0.45;
+      if (sideCard) right = Math.min(right, box.left);
+    }
+    if (right - left < 80) return 0;
+    const deltaPx = (left + right) / 2 - width / 2;
+    const fov = (camera.fov * Math.PI) / 180;
+    const worldPerPx = (2 * Math.tan(fov / 2) * standOff) / height;
+    return -deltaPx * worldPerPx;
+  }
+
+  function frameObject(satPos, outCam, outTarget) {
+    poseRadial.copy(satPos);
+    if (poseRadial.lengthSq() < 1e-6) poseRadial.set(0, 1, 0);
+    else poseRadial.normalize();
+    const standOff = THREE.MathUtils.clamp(0.16 + Math.max(0, satPos.length() - 1) * 0.05, 0.16, 0.48);
+    poseRight.crossVectors(worldUp, poseRadial);
+    if (poseRight.lengthSq() < 1e-6) poseRight.set(1, 0, 0);
+    else poseRight.normalize();
+    const shift = viewShift(standOff);
+    outTarget.copy(satPos).addScaledVector(poseRight, shift);
+    outCam.copy(satPos).addScaledVector(poseRadial, standOff).addScaledVector(poseRight, shift);
+  }
+
   function focus(sat, date = new Date()) {
     if (!sat) return;
     placeFly = null;
@@ -828,19 +867,14 @@ export function createGlobe(canvas, labelHost) {
     if (!sat.ok) return;
     const gmst = gstime(date);
     sceneFromEci(sat.x, sat.y, sat.z, gmst, tmp);
-    const offset = camera.position.clone().sub(controls.target);
-    if (offset.lengthSq() < 1e-4) offset.set(1, 0.4, 1);
-    offset.normalize();
-    const distance = THREE.MathUtils.clamp(tmp.length() + 0.85, 1.45, 4.2);
-    fly = {
-      t: 0,
-      from: camera.position.clone(),
-      fromTarget: controls.target.clone(),
-      offset,
-      distance,
-    };
-    follow = false;
+    frameObject(tmp, poseCam, poseTarget);
     idle = 0;
+    controls.autoRotate = false;
+    camera.position.copy(poseCam);
+    controls.target.copy(poseTarget);
+    camera.lookAt(controls.target);
+    controls.update();
+    fly = null;
   }
 
   function setFollow(next) {
