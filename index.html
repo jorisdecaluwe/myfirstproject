@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Orbita — objects in Earth orbit</title>
     <meta
       name="description"
@@ -24,6 +24,7 @@
     <div id="app">
       <canvas id="scene"></canvas>
       <div id="labels"></div>
+      <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
 
       <aside class="panel" id="panel">
         <header class="brand">
@@ -128,7 +129,7 @@
               examples
             </li>
           </ul>
-          <p>Drag the globe, scroll to zoom, click a point.</p>
+          <p>Drag to turn the globe, pinch or scroll to zoom, tap a point.</p>
         </footer>
       </aside>
 

@@ -512,6 +512,13 @@ async function runPlaceSearch() {
   }
 }
 
+function setMenu(open) {
+  const menu = document.querySelector('#menu');
+  document.documentElement.dataset.menu = open ? 'open' : 'closed';
+  menu.setAttribute('aria-expanded', String(open));
+  menu.textContent = open ? 'Close' : 'Catalog';
+}
+
 function select(sat, fly) {
   state.selected = sat;
   els.follow.setAttribute('aria-pressed', 'false');
@@ -520,6 +527,7 @@ function select(sat, fly) {
   drawSchematic(sat);
   refreshList();
   loadSatcat(sat);
+  if (window.matchMedia('(max-width: 820px)').matches) setMenu(false);
   if (fly) globe.focus(sat, new Date(state.sim));
 }
 
@@ -598,6 +606,10 @@ els.notifySms.addEventListener('click', () => {
   if (els.notifySms.dataset.url) openLink(els.notifySms.dataset.url);
 });
 
+document.querySelector('#menu').addEventListener('click', () => {
+  setMenu(document.documentElement.dataset.menu !== 'open');
+});
+
 els.pause.addEventListener('click', () => {
   state.paused = !state.paused;
   els.pause.setAttribute('aria-pressed', String(state.paused));
@@ -632,9 +644,13 @@ els.follow.addEventListener('click', () => {
   els.follow.setAttribute('aria-pressed', String(next));
 });
 
-canvas.addEventListener('pointerdown', () => globe.poke());
+canvas.addEventListener('pointerdown', (event) => {
+  globe.poke();
+  state.pointer = { x: event.clientX, y: event.clientY };
+});
 canvas.addEventListener('wheel', () => globe.poke(), { passive: true });
 canvas.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'touch') return;
   const sat = globe.pick(event.clientX, event.clientY);
   state.hovered = sat?.norad ?? null;
   canvas.style.cursor = sat ? 'pointer' : 'grab';
@@ -654,6 +670,12 @@ canvas.addEventListener('pointerleave', () => {
   els.tooltip.hidden = true;
 });
 canvas.addEventListener('click', (event) => {
+  const start = state.pointer;
+  if (start) {
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (dx * dx + dy * dy > 64) return;
+  }
   const sat = globe.pick(event.clientX, event.clientY);
   if (sat) select(sat, false);
 });
