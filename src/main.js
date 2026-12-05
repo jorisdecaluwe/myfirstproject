@@ -541,9 +541,13 @@ function clearSelection() {
 }
 
 function clockString(date) {
-  const day = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
-  const time = date.toLocaleTimeString('en-GB', { hour12: false, timeZone: 'UTC' });
-  return `${day} ${time} UTC`;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pad = (value) => String(value).padStart(2, '0');
+  const day = pad(date.getUTCDate());
+  const hours = pad(date.getUTCHours());
+  const minutes = pad(date.getUTCMinutes());
+  const seconds = pad(date.getUTCSeconds());
+  return `${day} ${months[date.getUTCMonth()]} ${hours}:${minutes}:${seconds} UTC`;
 }
 
 document.querySelector('#cat-all').addEventListener('click', () => {

@@ -155,17 +155,19 @@
       <div class="tooltip" id="tooltip" hidden></div>
 
       <div class="dock">
-        <button type="button" id="pause" aria-pressed="false">Pause</button>
         <time id="clock">—</time>
-        <div class="speeds" id="speeds">
-          <button type="button" data-speed="1" aria-pressed="true">1×</button>
-          <button type="button" data-speed="30">30×</button>
-          <button type="button" data-speed="120">120×</button>
-          <button type="button" data-speed="480">480×</button>
+        <div class="dock-tools">
+          <button type="button" id="pause" aria-pressed="false">Pause</button>
+          <div class="speeds" id="speeds">
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="30">30×</button>
+            <button type="button" data-speed="120">120×</button>
+            <button type="button" data-speed="480">480×</button>
+          </div>
+          <button type="button" id="now">Now</button>
+          <button type="button" id="reset-view">Reset view</button>
+          <span id="range" class="range">—</span>
         </div>
-        <button type="button" id="now">Now</button>
-        <button type="button" id="reset-view">Reset view</button>
-        <span id="range" class="range">—</span>
       </div>
 
       <p class="status" id="status" hidden></p>
