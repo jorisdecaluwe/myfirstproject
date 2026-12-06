@@ -455,7 +455,9 @@ time {
   top: calc(18px + env(safe-area-inset-top));
   left: 18px;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  max-width: calc(100vw - 96px);
 }
 .menu-toggle {
   display: inline-flex;
@@ -466,11 +468,37 @@ time {
   color: var(--gold-2);
   box-shadow: var(--shadow);
 }
-#filters-toggle[aria-expanded="true"] {
+#filters-toggle[aria-expanded="true"],
+#passes-toggle[aria-expanded="true"] {
   border-color: rgba(228, 194, 122, 0.7);
   background: rgba(228, 194, 122, 0.16);
 }
 html[data-filters="closed"] .filters { display: none; }
+html[data-passes="open"] .filters {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#passes {
+  position: absolute;
+  z-index: 5;
+  top: calc(62px + env(safe-area-inset-top));
+  left: 18px;
+  width: min(420px, calc(100vw - 36px));
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+}
+#passes[hidden] { display: none; }
+html[data-menu="open"] #passes {
+  left: calc(min(372px, 100vw - 36px) + 30px);
+  width: min(420px, calc(100vw - min(372px, 100vw - 36px) - 48px));
+}
 
 .filters {
   position: absolute;
@@ -550,7 +578,8 @@ html[data-menu="open"] .filters {
   width: min(420px, calc(100vw - min(372px, 100vw - 36px) - 430px));
 }
 @media (max-width: 1100px) {
-  html[data-menu="open"] .filters {
+  html[data-menu="open"] .filters,
+  html[data-menu="open"] #passes {
     visibility: hidden;
     pointer-events: none;
   }
@@ -575,6 +604,13 @@ html[data-menu="open"] .filters {
     max-height: none;
     overflow: visible;
   }
+  #passes {
+    top: calc(56px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100dvh - 220px);
+  }
   .filters .hint {
     white-space: nowrap;
     overflow: hidden;
@@ -585,7 +621,8 @@ html[data-menu="open"] .filters {
     overflow-x: auto;
   }
   .filter-hits { max-height: 148px; overflow: auto; }
-  html[data-menu="open"] .filters {
+  html[data-menu="open"] .filters,
+  html[data-menu="open"] #passes {
     visibility: hidden;
     pointer-events: none;
   }

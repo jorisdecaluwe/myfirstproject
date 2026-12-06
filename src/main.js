@@ -843,6 +843,14 @@ function setFilters(open) {
   toggle.textContent = open ? 'Hide search' : 'Search';
 }
 
+function setPasses(open) {
+  const toggle = document.querySelector('#passes-toggle');
+  document.documentElement.dataset.passes = open ? 'open' : 'closed';
+  document.querySelector('#passes').hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open && window.matchMedia('(max-width: 1100px)').matches) setMenu(false);
+}
+
 function syncFollowButton() {
   const on = globe.isFollowing();
   els.follow.setAttribute('aria-pressed', String(on));
@@ -923,7 +931,7 @@ async function checkVisibility() {
   const place = await ensurePlace();
   if (token !== visToken || state.selected?.norad !== sat.norad) return;
   if (!place) {
-    els.visStatus.textContent = 'No location yet. Open the catalog and enter a latitude and longitude, or allow this device.';
+    els.visStatus.textContent = 'No location yet. Open Passes and enter a latitude and longitude, or allow this device.';
     return;
   }
   els.visStatus.textContent = `Checking the next 24 hours from ${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°…`;
@@ -1014,6 +1022,7 @@ function showObservation(lat, lon) {
   els.placeLon.value = lon.toFixed(4);
   state.place = { latitude: lat, longitude: lon };
   setMenu(false);
+  setPasses(true);
   globe.setPlace(lat, lon);
   syncFollowButton();
   const message = `Observing from ${lat.toFixed(2)}°, ${lon.toFixed(2)}°.`;
@@ -1028,7 +1037,7 @@ function showObservation(lat, lon) {
 function askObservation() {
   if (!navigator.geolocation) {
     els.placeStatus.textContent = 'This browser has no location. Enter the coordinates instead.';
-    setMenu(true);
+    setPasses(true);
     return;
   }
   els.status.hidden = false;
@@ -1041,7 +1050,7 @@ function askObservation() {
       els.placeStatus.textContent = message;
       els.status.hidden = false;
       els.status.textContent = message;
-      setMenu(true);
+      setPasses(true);
     },
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
   );
@@ -1074,6 +1083,9 @@ document.querySelector('#menu').addEventListener('click', () => {
 });
 document.querySelector('#filters-toggle').addEventListener('click', () => {
   setFilters(document.documentElement.dataset.filters !== 'open');
+});
+document.querySelector('#passes-toggle').addEventListener('click', () => {
+  setPasses(document.documentElement.dataset.passes !== 'open');
 });
 
 els.pause.addEventListener('click', () => {
