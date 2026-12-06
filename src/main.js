@@ -20,6 +20,7 @@ const els = {
   loaderMsg: document.querySelector('#loader-msg'),
   status: document.querySelector('#status'),
   search: document.querySelector('#search'),
+  filterHits: document.querySelector('#filter-hits'),
   categories: document.querySelector('#categories'),
   orbits: document.querySelector('#orbits'),
   list: document.querySelector('#list'),
@@ -235,6 +236,82 @@ function refreshList() {
     nodes.push(more);
   }
   els.list.replaceChildren(...nodes);
+  renderFilterHits();
+}
+
+function setRealtime() {
+  state.sim = Date.now();
+  state.speed = 1;
+  state.paused = false;
+  els.pause.setAttribute('aria-pressed', 'false');
+  els.pause.textContent = 'Pause';
+  for (const node of document.querySelectorAll('#speeds button')) {
+    node.setAttribute('aria-pressed', String(node.dataset.speed === '1'));
+  }
+}
+
+function goTo(sat, live) {
+  if (live) setRealtime();
+  select(sat, true);
+  if (live) {
+    globe.setFollow(true);
+    syncFollowButton();
+    renderFilterHits();
+  }
+}
+
+function renderFilterHits() {
+  const box = els.filterHits;
+  if (!box) return;
+  if (!state.query) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const list = filtered().slice(0, 6);
+  box.hidden = false;
+  if (!list.length) {
+    box.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: 'Nothing matches.' }));
+    return;
+  }
+  const total = filtered().length;
+  const rows = list.map((sat) => {
+    const row = document.createElement('div');
+    row.className = 'hit-row';
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'hit-name';
+    name.textContent = sat.name;
+    if (state.selected?.norad === sat.norad) name.setAttribute('aria-current', 'true');
+    name.addEventListener('click', () => goTo(sat, false));
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.textContent = 'Go';
+    go.addEventListener('click', () => goTo(sat, false));
+    const track = document.createElement('button');
+    track.type = 'button';
+    const tracking = state.selected?.norad === sat.norad && globe.isFollowing();
+    track.textContent = tracking ? 'Tracking' : 'Track live';
+    track.setAttribute('aria-pressed', String(tracking));
+    track.addEventListener('click', () => {
+      if (tracking) {
+        globe.setFollow(false);
+        syncFollowButton();
+        renderFilterHits();
+        return;
+      }
+      goTo(sat, true);
+    });
+    row.append(name, go, track);
+    return row;
+  });
+  if (total > list.length) {
+    const more = document.createElement('p');
+    more.className = 'empty';
+    more.textContent = `Showing ${list.length} of ${total.toLocaleString('en-US')}. Keep typing to narrow it.`;
+    rows.push(more);
+  }
+  box.replaceChildren(...rows);
 }
 
 function drawSchematic(sat) {
@@ -990,6 +1067,7 @@ els.follow.addEventListener('click', () => {
   if (next) globe.focus(state.selected, new Date(state.sim));
   globe.setFollow(next);
   syncFollowButton();
+  renderFilterHits();
 });
 
 canvas.addEventListener('pointerdown', (event) => {

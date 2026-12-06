@@ -438,6 +438,35 @@ time {
   backdrop-filter: blur(18px);
 }
 .filters .search { margin-bottom: 0; }
+.filter-hits { display: grid; gap: 4px; margin-top: 8px; }
+.filter-hits[hidden] { display: none; }
+.hit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.hit-row button {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--gold-2);
+}
+.hit-row .hit-name {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.hit-row button[aria-pressed="true"], .hit-row .hit-name[aria-current="true"] {
+  background: rgba(228, 194, 122, 0.16);
+  border-color: rgba(228, 194, 122, 0.55);
+  color: var(--gold-2);
+}
+.filter-hits .empty { margin: 0; }
 .filters .filter-block { margin-top: 12px; }
 .filters .section-head { margin-bottom: 6px; }
 html[data-menu="open"] .filters {
@@ -473,6 +502,7 @@ html[data-menu="open"] .filters {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
+  .filter-hits { max-height: 148px; overflow: auto; }
   html[data-menu="open"] .filters {
     visibility: hidden;
     pointer-events: none;
