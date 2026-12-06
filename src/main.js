@@ -689,6 +689,20 @@ function renderPlaceList(passes) {
 
 let placeToken = 0;
 
+function selectedPassHours() {
+  const button = document.querySelector('#pass-window button[aria-pressed="true"]');
+  const hours = Number(button?.dataset.hours);
+  return Number.isFinite(hours) && hours > 0 ? hours : 12;
+}
+
+function passWindowPhrase(hours) {
+  if (hours % 24 === 0) {
+    const days = hours / 24;
+    return days === 1 ? 'the next day' : `the next ${days} days`;
+  }
+  return `the next ${hours} hours`;
+}
+
 async function runPlaceSearch() {
   const place = readPlace();
   if (!place) {
@@ -704,6 +718,8 @@ async function runPlaceSearch() {
     els.placeStatus.textContent = 'Turn a collection on first. Geostationary objects stay in one spot, so they are skipped.';
     return;
   }
+  const hours = selectedPassHours();
+  const windowPhrase = passWindowPhrase(hours);
   const token = placeToken + 1;
   placeToken = token;
   state.place = place;
@@ -719,6 +735,7 @@ async function runPlaceSearch() {
       sats: pool,
       latitude: place.latitude,
       longitude: place.longitude,
+      hours,
       shouldStop: () => token !== placeToken,
       onProgress: (message) => {
         if (token === placeToken) els.placeStatus.textContent = message;
@@ -730,8 +747,8 @@ async function runPlaceSearch() {
     renderNotify();
     const extra = passes.length > 8 ? ` Showing the 8 soonest of ${passes.length.toLocaleString('en-US')}.` : '';
     els.placeStatus.textContent = passes.length
-      ? `${passes.length.toLocaleString('en-US')} object${passes.length === 1 ? '' : 's'} cross that spot in the next 12 hours.${extra}`
-      : 'Nothing in the current collections crosses that spot in the next 12 hours.';
+      ? `${passes.length.toLocaleString('en-US')} object${passes.length === 1 ? '' : 's'} cross that spot in ${windowPhrase}.${extra}`
+      : `Nothing in the current collections crosses that spot in ${windowPhrase}.`;
   } catch {
     if (token === placeToken) els.placeStatus.textContent = 'The pass search stopped. Try again.';
   } finally {
@@ -1075,6 +1092,13 @@ function askObservation() {
   );
 }
 
+document.querySelector('#pass-window').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  for (const node of document.querySelectorAll('#pass-window button')) {
+    node.setAttribute('aria-pressed', String(node === button));
+  }
+});
 document.querySelector('#place-here').addEventListener('click', askObservation);
 document.querySelector('#observe').addEventListener('click', askObservation);
 els.placeFind.addEventListener('click', () => {

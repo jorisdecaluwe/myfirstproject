@@ -507,6 +507,9 @@ html[data-passes="closed"] #passes {
   box-shadow: var(--shadow);
   backdrop-filter: blur(18px);
 }
+#passes .segment { margin: 4px 0 12px; }
+#passes .section-head { margin-top: 14px; }
+#passes .section-head:first-child { margin-top: 0; }
 
 .filters {
   position: absolute;
