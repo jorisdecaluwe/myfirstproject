@@ -449,12 +449,16 @@ time {
 
 .search input, .place-grid input, .notify input { font-size: 16px; }
 
-.menu-toggle {
-  display: inline-flex;
+.top-actions {
   position: absolute;
   z-index: 7;
   top: calc(18px + env(safe-area-inset-top));
   left: 18px;
+  display: flex;
+  gap: 8px;
+}
+.menu-toggle {
+  display: inline-flex;
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -462,6 +466,11 @@ time {
   color: var(--gold-2);
   box-shadow: var(--shadow);
 }
+#filters-toggle[aria-expanded="true"] {
+  border-color: rgba(228, 194, 122, 0.7);
+  background: rgba(228, 194, 122, 0.16);
+}
+html[data-filters="closed"] .filters { display: none; }
 
 .filters {
   position: absolute;
@@ -554,7 +563,7 @@ html[data-menu="open"] .filters {
     right: 12px;
     bottom: auto;
   }
-  .menu-toggle {
+  .top-actions {
     top: calc(12px + env(safe-area-inset-top));
     left: 12px;
   }

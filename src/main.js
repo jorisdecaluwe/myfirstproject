@@ -836,6 +836,13 @@ function setMenu(open) {
   menu.textContent = open ? 'Close' : 'Catalog';
 }
 
+function setFilters(open) {
+  const toggle = document.querySelector('#filters-toggle');
+  document.documentElement.dataset.filters = open ? 'open' : 'closed';
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.textContent = open ? 'Hide search' : 'Search';
+}
+
 function syncFollowButton() {
   const on = globe.isFollowing();
   els.follow.setAttribute('aria-pressed', String(on));
@@ -1065,6 +1072,9 @@ renderReminders();
 document.querySelector('#menu').addEventListener('click', () => {
   setMenu(document.documentElement.dataset.menu !== 'open');
 });
+document.querySelector('#filters-toggle').addEventListener('click', () => {
+  setFilters(document.documentElement.dataset.filters !== 'open');
+});
 
 els.pause.addEventListener('click', () => {
   state.paused = !state.paused;
@@ -1163,6 +1173,7 @@ canvas.addEventListener('dblclick', (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.key === '/' && document.activeElement !== els.search) {
     event.preventDefault();
+    setFilters(true);
     els.search.focus();
   } else if (event.key === 'Escape') {
     if (document.activeElement === els.search && els.search.value) {

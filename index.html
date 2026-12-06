@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-menu="closed">
+<html lang="en" data-menu="closed" data-filters="open">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?v=5" />
+    <link rel="stylesheet" href="src/style.css?v=6" />
     <script type="importmap">
       {
         "imports": {
@@ -24,7 +24,10 @@
     <div id="app">
       <canvas id="scene"></canvas>
       <div id="labels"></div>
-      <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
+      <div class="top-actions">
+        <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
+        <button type="button" id="filters-toggle" class="menu-toggle" aria-expanded="true" aria-controls="filters">Hide search</button>
+      </div>
 
       <div class="filters" id="filters">
         <label class="search">
