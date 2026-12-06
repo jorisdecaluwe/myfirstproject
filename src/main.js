@@ -1085,6 +1085,12 @@ document.querySelector('#now').addEventListener('click', () => {
   els.pause.setAttribute('aria-pressed', 'false');
   els.pause.textContent = 'Pause';
 });
+document.querySelector('#zoom-in').addEventListener('click', () => {
+  globe.zoomBy(0.8);
+});
+document.querySelector('#zoom-out').addEventListener('click', () => {
+  globe.zoomBy(1.25);
+});
 document.querySelector('#reset-view').addEventListener('click', () => {
   globe.resetView();
   syncFollowButton();

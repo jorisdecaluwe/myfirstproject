@@ -937,6 +937,17 @@ export function createGlobe(canvas, labelHost) {
     idle = 0;
   }
 
+  function zoomBy(scale) {
+    const offset = camera.position.clone().sub(controls.target);
+    const distance = offset.length();
+    if (distance < 1e-6) return;
+    const next = THREE.MathUtils.clamp(distance * scale, controls.minDistance, controls.maxDistance);
+    offset.multiplyScalar(next / distance);
+    camera.position.copy(controls.target).add(offset);
+    idle = 0;
+    controls.update();
+  }
+
   function cameraRangeKm() {
     return camera.position.length() * EARTH_KM;
   }
@@ -963,6 +974,7 @@ export function createGlobe(canvas, labelHost) {
     setFollow,
     poke,
     cameraRangeKm,
+    zoomBy,
     resetView,
     isFollowing: () => follow,
   };
