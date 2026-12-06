@@ -762,6 +762,7 @@ export function createGlobe(canvas, labelHost) {
     };
 
     if (selectedSat) {
+      if (follow) propagateExact(selectedSat, date);
       live.selected = describe(selectedSat);
       sceneFromEci(
         selectedSat.x + selectedSat.vx * ((date.getTime() - selectedSat.t) / 1000),
@@ -884,6 +885,11 @@ export function createGlobe(canvas, labelHost) {
     if (panel && document.documentElement.dataset.menu === 'open') {
       const box = panel.getBoundingClientRect();
       if (box.right > 24 && box.left < width * 0.5 && box.bottom > height * 0.55) left = Math.max(left, box.right);
+    }
+    const filters = document.querySelector('#filters');
+    if (filters && document.documentElement.dataset.filters === 'open' && document.documentElement.dataset.passes !== 'open') {
+      const box = filters.getBoundingClientRect();
+      if (box.right > 24 && box.left < width * 0.55 && box.bottom > height * 0.35) left = Math.max(left, box.right);
     }
     const detail = document.querySelector('#detail');
     if (detail && !detail.hidden) {

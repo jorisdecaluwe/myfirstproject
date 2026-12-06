@@ -636,6 +636,9 @@ html[data-menu="open"] .filters {
     z-index: 6;
   }
   html[data-menu="open"] .panel { transform: none; }
+  html[data-follow="open"] .detail {
+    max-height: 210px;
+  }
   .detail {
     top: auto;
     right: 12px;

@@ -277,6 +277,7 @@ function goTo(sat, live) {
   if (live) {
     globe.setFollow(true);
     syncFollowButton();
+    revealTrackedView();
     refreshList();
   }
 }
@@ -855,9 +856,16 @@ function setPasses(open) {
 
 function syncFollowButton() {
   const on = globe.isFollowing();
+  document.documentElement.dataset.follow = on ? 'open' : 'closed';
   els.follow.setAttribute('aria-pressed', String(on));
   els.follow.textContent = on ? 'Tracking' : 'Track';
   syncTrackBar();
+}
+
+function revealTrackedView() {
+  setFilters(false);
+  setPasses(false);
+  setMenu(false);
 }
 
 function syncTrackBar() {
@@ -1129,6 +1137,7 @@ els.follow.addEventListener('click', () => {
   if (next) globe.focus(state.selected, new Date(state.sim));
   globe.setFollow(next);
   syncFollowButton();
+  if (next) revealTrackedView();
   renderFilterHits();
   refreshList();
 });
