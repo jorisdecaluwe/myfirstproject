@@ -24,10 +24,7 @@
     <div id="app">
       <canvas id="scene"></canvas>
       <div id="labels"></div>
-      <div class="menu-bar">
-        <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
-        <button type="button" id="menu-time" class="menu-toggle" aria-controls="at-time">At a time</button>
-      </div>
+      <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
 
       <aside class="panel" id="panel">
         <header class="brand">
@@ -43,11 +40,11 @@
 
         <div class="quick" id="quick"></div>
 
-        <section class="place" id="at-time">
+        <section class="place">
           <div class="section-head">
-            <h2>At a time</h2>
+            <h2>Over a place</h2>
           </div>
-          <p class="hint">Filtered objects at least 10° above this place at the chosen local time. Collection, orbit, and search below still apply.</p>
+          <p class="hint">Find an object that crosses a spot in the next 12 hours, at least 10° up. Up at that time lists the filtered objects above the spot at one moment. Mail and text open your own apps with a pass filled in.</p>
           <div class="place-grid">
             <label>Latitude<input id="place-lat" inputmode="decimal" placeholder="50.85" autocomplete="off" /></label>
             <label>Longitude<input id="place-lon" inputmode="decimal" placeholder="4.35" autocomplete="off" /></label>
@@ -55,22 +52,13 @@
           </div>
           <div class="actions place-actions">
             <button type="button" id="place-here">This device</button>
-            <button type="button" id="place-at">Show objects</button>
-          </div>
-          <p class="hint" id="place-at-status"></p>
-          <div id="place-at-list" class="list"></div>
-        </section>
-
-        <section class="place">
-          <div class="section-head">
-            <h2>Over a place</h2>
-          </div>
-          <p class="hint">Objects that cross the place above in the next 12 hours, at least 10° up. Mail and text open your own apps with a pass filled in.</p>
-          <div class="actions place-actions">
             <button type="button" id="place-find">Find passes</button>
+            <button type="button" id="place-at">Up at that time</button>
           </div>
           <p class="hint" id="place-status"></p>
           <div id="place-list" class="pass-list"></div>
+          <p class="hint" id="place-at-status"></p>
+          <div id="place-at-list" class="list"></div>
           <div class="notify" id="notify" hidden>
             <p class="hint" id="notify-summary"></p>
             <div class="notify-row">

@@ -738,13 +738,6 @@ function setMenu(open) {
   menu.textContent = open ? 'Close' : 'Catalog';
 }
 
-function openAtTime() {
-  setMenu(true);
-  window.requestAnimationFrame(() => {
-    document.querySelector('#at-time')?.scrollIntoView({ block: 'start' });
-  });
-}
-
 function syncFollowButton() {
   const on = globe.isFollowing();
   els.follow.setAttribute('aria-pressed', String(on));
@@ -963,7 +956,6 @@ renderReminders();
 document.querySelector('#menu').addEventListener('click', () => {
   setMenu(document.documentElement.dataset.menu !== 'open');
 });
-document.querySelector('#menu-time').addEventListener('click', openAtTime);
 
 els.pause.addEventListener('click', () => {
   state.paused = !state.paused;
