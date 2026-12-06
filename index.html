@@ -26,17 +26,40 @@
       <div id="labels"></div>
       <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel">Catalog</button>
 
+      <div class="filters" id="filters">
+        <label class="search">
+          <span>Search</span>
+          <input id="search" type="search" placeholder="Name, NORAD id, or 1998-067A" autocomplete="off" />
+        </label>
+        <div class="filter-block">
+          <div class="section-head">
+            <h2>Collection</h2>
+            <div class="text-buttons">
+              <button type="button" id="cat-all">All</button>
+              <button type="button" id="cat-none">None</button>
+            </div>
+          </div>
+          <p class="hint">Click to toggle. Shift-click to show one collection.</p>
+          <div class="chips" id="categories"></div>
+        </div>
+        <div class="filter-block">
+          <div class="section-head">
+            <h2>Orbit</h2>
+            <div class="text-buttons">
+              <button type="button" id="orbit-all">All</button>
+              <button type="button" id="orbit-none">None</button>
+            </div>
+          </div>
+          <div class="segment" id="orbits"></div>
+        </div>
+      </div>
+
       <aside class="panel" id="panel">
         <header class="brand">
           <p class="eyebrow">Live orbital atlas</p>
           <h1>Orbi<em>ta</em></h1>
           <p class="lede">Satellites, stations, and debris, propagated from the public catalog and drawn around Earth.</p>
         </header>
-
-        <label class="search">
-          <span>Search</span>
-          <input id="search" type="search" placeholder="Name, NORAD id, or 1998-067A" autocomplete="off" />
-        </label>
 
         <div class="quick" id="quick"></div>
 
@@ -80,29 +103,6 @@
           </div>
           <p class="hint" id="remind-status">Passes you save stay on this device.</p>
           <div id="remind-list" class="list"></div>
-        </section>
-
-        <section>
-          <div class="section-head">
-            <h2>Collection</h2>
-            <div class="text-buttons">
-              <button type="button" id="cat-all">All</button>
-              <button type="button" id="cat-none">None</button>
-            </div>
-          </div>
-          <p class="hint">Click to toggle. Shift-click to show one collection.</p>
-          <div class="chips" id="categories"></div>
-        </section>
-
-        <section>
-          <div class="section-head">
-            <h2>Orbit</h2>
-            <div class="text-buttons">
-              <button type="button" id="orbit-all">All</button>
-              <button type="button" id="orbit-none">None</button>
-            </div>
-          </div>
-          <div class="segment" id="orbits"></div>
         </section>
 
         <section>
