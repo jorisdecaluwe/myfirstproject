@@ -21,6 +21,8 @@ const els = {
   status: document.querySelector('#status'),
   search: document.querySelector('#search'),
   filterHits: document.querySelector('#filter-hits'),
+  trackName: document.querySelector('#track-name'),
+  trackObject: document.querySelector('#track-object'),
   categories: document.querySelector('#categories'),
   orbits: document.querySelector('#orbits'),
   list: document.querySelector('#list'),
@@ -212,9 +214,13 @@ function refreshList() {
   els.resultCount.textContent = `${list.length.toLocaleString('en-US')} / ${state.sats.length.toLocaleString('en-US')}`;
   if (!shown.length) {
     els.list.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: 'Nothing matches these filters.' }));
+    renderFilterHits();
+    syncTrackBar();
     return;
   }
   const nodes = shown.map((sat) => {
+    const row = document.createElement('div');
+    row.className = 'list-row';
     const button = document.createElement('button');
     button.type = 'button';
     if (state.selected?.norad === sat.norad) button.setAttribute('aria-current', 'true');
@@ -227,7 +233,22 @@ function refreshList() {
     meta.textContent = `${cat?.label ?? sat.category} · ${sat.regime.toUpperCase()} · ${Math.round(sat.perigee).toLocaleString('en-US')}–${Math.round(sat.apogee).toLocaleString('en-US')} km`;
     button.append(swatch, name, meta);
     button.addEventListener('click', () => select(sat, true));
-    return button;
+    const track = document.createElement('button');
+    track.type = 'button';
+    const tracking = state.selected?.norad === sat.norad && globe.isFollowing();
+    track.textContent = tracking ? 'Tracking' : 'Track';
+    track.setAttribute('aria-pressed', String(tracking));
+    track.addEventListener('click', () => {
+      if (tracking) {
+        globe.setFollow(false);
+        syncFollowButton();
+        refreshList();
+        return;
+      }
+      goTo(sat, true);
+    });
+    row.append(button, track);
+    return row;
   });
   if (list.length > shown.length) {
     const more = document.createElement('p');
@@ -256,7 +277,7 @@ function goTo(sat, live) {
   if (live) {
     globe.setFollow(true);
     syncFollowButton();
-    renderFilterHits();
+    refreshList();
   }
 }
 
@@ -297,7 +318,7 @@ function renderFilterHits() {
       if (tracking) {
         globe.setFollow(false);
         syncFollowButton();
-        renderFilterHits();
+        refreshList();
         return;
       }
       goTo(sat, true);
@@ -819,6 +840,17 @@ function syncFollowButton() {
   const on = globe.isFollowing();
   els.follow.setAttribute('aria-pressed', String(on));
   els.follow.textContent = on ? 'Tracking' : 'Track';
+  syncTrackBar();
+}
+
+function syncTrackBar() {
+  const sat = state.selected;
+  const on = Boolean(sat) && globe.isFollowing();
+  if (!els.trackName || !els.trackObject) return;
+  els.trackName.textContent = sat ? sat.name : 'Select an object to track it';
+  els.trackObject.disabled = !sat;
+  els.trackObject.textContent = on ? 'Tracking' : 'Track';
+  els.trackObject.setAttribute('aria-pressed', String(on));
 }
 
 function select(sat, fly) {
@@ -1068,6 +1100,18 @@ els.follow.addEventListener('click', () => {
   globe.setFollow(next);
   syncFollowButton();
   renderFilterHits();
+  refreshList();
+});
+els.trackObject.addEventListener('click', () => {
+  if (!state.selected) return;
+  if (globe.isFollowing()) {
+    globe.setFollow(false);
+    syncFollowButton();
+    renderFilterHits();
+    refreshList();
+    return;
+  }
+  goTo(state.selected, true);
 });
 
 canvas.addEventListener('pointerdown', (event) => {
