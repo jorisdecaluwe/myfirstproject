@@ -845,10 +845,12 @@ function setFilters(open) {
 
 function setPasses(open) {
   const toggle = document.querySelector('#passes-toggle');
+  const panel = document.querySelector('#passes');
   document.documentElement.dataset.passes = open ? 'open' : 'closed';
-  document.querySelector('#passes').hidden = !open;
+  panel.hidden = !open;
   toggle.setAttribute('aria-expanded', String(open));
-  if (open && window.matchMedia('(max-width: 1100px)').matches) setMenu(false);
+  toggle.textContent = open ? 'Hide passes' : 'Passes';
+  if (open) setMenu(false);
 }
 
 function syncFollowButton() {
