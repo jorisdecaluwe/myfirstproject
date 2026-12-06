@@ -831,6 +831,10 @@ async function runAtTime() {
 }
 
 function setMenu(open) {
+  if (open) {
+    setFilters(false);
+    setPasses(false);
+  }
   const menu = document.querySelector('#menu');
   document.documentElement.dataset.menu = open ? 'open' : 'closed';
   menu.setAttribute('aria-expanded', String(open));
@@ -838,6 +842,10 @@ function setMenu(open) {
 }
 
 function setFilters(open) {
+  if (open) {
+    setMenu(false);
+    setPasses(false);
+  }
   const toggle = document.querySelector('#filters-toggle');
   document.documentElement.dataset.filters = open ? 'open' : 'closed';
   toggle.setAttribute('aria-expanded', String(open));
@@ -845,13 +853,14 @@ function setFilters(open) {
 }
 
 function setPasses(open) {
+  if (open) {
+    setMenu(false);
+    setFilters(false);
+  }
   const toggle = document.querySelector('#passes-toggle');
-  const panel = document.querySelector('#passes');
   document.documentElement.dataset.passes = open ? 'open' : 'closed';
-  panel.hidden = !open;
   toggle.setAttribute('aria-expanded', String(open));
   toggle.textContent = open ? 'Hide passes' : 'Passes';
-  if (open) setMenu(false);
 }
 
 function syncFollowButton() {
