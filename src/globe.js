@@ -385,13 +385,52 @@ export function createGlobe(canvas, labelHost) {
   let fly = null;
   let placeFly = null;
   const placePos = new THREE.Vector3();
-  const placeMark = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 18, 18),
-    new THREE.MeshBasicMaterial({ color: 0xe4c27a, depthTest: false }),
+  const placeUp = new THREE.Vector3(0, 1, 0);
+  const placeMark = new THREE.Group();
+  const placeDeck = new THREE.Group();
+  placeDeck.rotation.x = -Math.PI / 2;
+  const placeMat = (color, opacity) => new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const placeGold = placeMat(0xe4c27a, 0.95);
+  const placeOuter = new THREE.Mesh(new THREE.RingGeometry(0.86, 0.98, 80), placeGold);
+  const placeInner = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.46, 56), placeMat(0xfff6df, 0.9));
+  const placeGlow = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.28, 80), placeMat(0xe4c27a, 0.28));
+  const placeSweep = new THREE.Mesh(
+    new THREE.CircleGeometry(0.84, 48, -0.18, 0.72),
+    placeMat(0xf3e2bc, 0.34),
   );
+  const placeTicks = [];
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i * Math.PI) / 2;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.02), placeGold);
+    tick.position.set(Math.sin(angle) * 0.64, Math.cos(angle) * 0.64, 0);
+    tick.rotation.z = -angle;
+    placeTicks.push(tick);
+  }
+  const placeBeacon = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.1, 0),
+    new THREE.MeshBasicMaterial({ color: 0xfff6df, depthTest: false, depthWrite: false }),
+  );
+  placeBeacon.position.y = 0.2;
+  const placeMast = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.02, 0.62, 8),
+    placeMat(0xe4c27a, 0.7),
+  );
+  placeMast.position.y = 0.36;
+  placeDeck.add(placeGlow, placeOuter, placeInner, placeSweep, ...placeTicks);
+  placeMark.add(placeDeck, placeBeacon, placeMast);
   placeMark.visible = false;
-  placeMark.renderOrder = 5;
+  placeMark.traverse((obj) => {
+    obj.renderOrder = 6;
+  });
   scene.add(placeMark);
+  let placeClock = 0;
   let idle = 0;
   let orbitStamp = 0;
 
@@ -768,7 +807,13 @@ export function createGlobe(canvas, labelHost) {
       fly = null;
     }
     if (placeMark.visible) {
-      placeMark.scale.setScalar(Math.max(0.012, camera.position.length() * 0.0035));
+      placeMark.scale.setScalar(Math.max(0.01, camera.position.length() * 0.0026));
+      placeClock += dt;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const pulse = reduceMotion ? 1 : 1 + Math.sin(placeClock * 2.4) * 0.045;
+      placeGlow.scale.setScalar(pulse);
+      placeBeacon.rotation.y += reduceMotion ? 0 : dt * 0.8;
+      placeSweep.rotation.z = reduceMotion ? 0.4 : -placeClock * 1.35;
     }
     if (placeFly && !fly) {
       placeFly.t = Math.min(1, placeFly.t + dt / 1.15);
@@ -810,6 +855,7 @@ export function createGlobe(canvas, labelHost) {
     });
     placePos.set(ecf.x * SCALE, ecf.z * SCALE, -ecf.y * SCALE);
     placeMark.position.copy(placePos);
+    placeMark.quaternion.setFromUnitVectors(placeUp, placePos.clone().normalize());
     placeMark.visible = true;
     frameObject(placePos, poseCam, poseTarget);
     idle = 0;
