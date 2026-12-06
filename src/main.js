@@ -8,7 +8,7 @@ import {
   categoryById,
   loadCatalog,
 } from './catalog.js';
-import { createGlobe } from './globe.js';
+import { createGlobe } from './globe.js?v=13';
 import { findObjectPasses, findOverhead, findPasses } from './passes.js';
 
 const canvas = document.querySelector('#scene');

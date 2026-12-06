@@ -4,13 +4,10 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import {
   degreesLat,
   degreesLong,
-  eciToEcf,
   eciToGeodetic,
   geodeticToEcf,
   gstime,
-  jday,
   propagate,
-  sunPos,
 } from 'satellite.js';
 
 const EARTH_KM = 6378.137;
@@ -50,27 +47,21 @@ const pointFragment = /* glsl */ `
 
 const cloudVertex = /* glsl */ `
   varying vec2 vUv;
-  varying vec3 vNormalW;
   void main() {
     vUv = uv;
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vNormalW = normalize(mat3(modelMatrix) * normal);
-    gl_Position = projectionMatrix * viewMatrix * world;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 const cloudFragment = /* glsl */ `
   uniform sampler2D uMap;
-  uniform vec3 uSun;
   varying vec2 vUv;
-  varying vec3 vNormalW;
   void main() {
     vec3 sample = texture2D(uMap, vUv).rgb;
-    float cloud = smoothstep(0.18, 0.85, dot(sample, vec3(0.299, 0.587, 0.114)));
-    float light = smoothstep(-0.15, 0.45, dot(normalize(vNormalW), normalize(uSun)));
-    float alpha = cloud * (0.08 + 0.42 * light);
+    float cloud = smoothstep(0.22, 0.92, dot(sample, vec3(0.299, 0.587, 0.114)));
+    float alpha = cloud * 0.55;
     if (alpha < 0.02) discard;
-    gl_FragColor = vec4(vec3(0.93, 0.95, 1.0), alpha);
+    gl_FragColor = vec4(vec3(1.0), alpha);
   }
 `;
 
@@ -90,48 +81,10 @@ const atmoFragment = /* glsl */ `
   varying vec3 vWorld;
   void main() {
     vec3 viewDir = normalize(cameraPosition - vWorld);
-    float fres = pow(1.0 - abs(dot(viewDir, normalize(vNormalW))), 2.6);
-    gl_FragColor = vec4(0.45, 0.68, 1.0, fres * 0.95);
+    float fres = pow(1.0 - abs(dot(viewDir, normalize(vNormalW))), 3.2);
+    gl_FragColor = vec4(0.55, 0.74, 1.0, fres * 0.7);
   }
 `;
-
-function graticule() {
-  const group = new THREE.Group();
-  const material = new THREE.LineBasicMaterial({
-    color: 0xe7d7b2,
-    transparent: true,
-    opacity: 0.16,
-  });
-  const R = 1.004;
-  const latPoints = (latDeg, segments = 96) => {
-    const lat = (latDeg * Math.PI) / 180;
-    const y = Math.sin(lat) * R;
-    const rr = Math.cos(lat) * R;
-    const pts = [];
-    for (let i = 0; i <= segments; i += 1) {
-      const t = (i / segments) * Math.PI * 2;
-      pts.push(new THREE.Vector3(rr * Math.cos(t), y, rr * Math.sin(t)));
-    }
-    return pts;
-  };
-  const lonPoints = (lonDeg, segments = 64) => {
-    const lon = (lonDeg * Math.PI) / 180;
-    const pts = [];
-    for (let i = 0; i <= segments; i += 1) {
-      const lat = -Math.PI / 2 + (i / segments) * Math.PI;
-      const cl = Math.cos(lat);
-      pts.push(new THREE.Vector3(cl * Math.cos(lon) * R, Math.sin(lat) * R, -cl * Math.sin(lon) * R));
-    }
-    return pts;
-  };
-  for (let lat = -60; lat <= 60; lat += 30) {
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(latPoints(lat)), material));
-  }
-  for (let lon = 0; lon < 360; lon += 30) {
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lonPoints(lon)), material));
-  }
-  return group;
-}
 
 function ring(radius, color, opacity) {
   const pts = [];
@@ -173,8 +126,8 @@ export function createGlobe(canvas, labelHost) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1;
   renderer.setClearColor(0x05060a, 1);
 
   const scene = new THREE.Scene();
@@ -193,50 +146,25 @@ export function createGlobe(canvas, labelHost) {
   const labelRenderer = new CSS2DRenderer({ element: labelHost });
   labelRenderer.setSize(canvas.clientWidth, canvas.clientHeight);
 
-  const sun = new THREE.DirectionalLight(0xfff4e5, 3.1);
-  sun.position.set(8, 2, 4);
-  scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x8ea4c8, 0.07));
-  scene.add(new THREE.HemisphereLight(0x1c3358, 0x000000, 0.28));
-
   const loader = new THREE.TextureLoader();
   const textureUrl = (file) => new URL(`../public/textures/${file}`, import.meta.url).href;
   const dayMap = loader.load(textureUrl('earth-day.jpg'));
-  const nightMap = loader.load(textureUrl('earth-night.jpg'));
-  const specMap = loader.load(textureUrl('earth-water.png'));
-  const bumpMap = loader.load(textureUrl('earth-topology.png'));
   const cloudMap = loader.load(textureUrl('earth-clouds.png'));
-  for (const tex of [dayMap, nightMap]) {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-  }
-  specMap.anisotropy = 8;
-  bumpMap.anisotropy = 8;
+  dayMap.colorSpace = THREE.SRGBColorSpace;
+  dayMap.anisotropy = 8;
   cloudMap.anisotropy = 8;
 
   const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 96, 64),
-    new THREE.MeshPhongMaterial({
-      map: dayMap,
-      bumpMap,
-      bumpScale: 0.02,
-      specularMap: specMap,
-      specular: new THREE.Color('#8eb7e6'),
-      shininess: 16,
-      emissiveMap: nightMap,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.85,
-    }),
+    new THREE.SphereGeometry(1, 128, 96),
+    new THREE.MeshBasicMaterial({ map: dayMap }),
   );
   scene.add(earth);
-  scene.add(graticule());
 
   const clouds = new THREE.Mesh(
-    new THREE.SphereGeometry(1.012, 96, 64),
+    new THREE.SphereGeometry(1.008, 128, 96),
     new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: cloudMap },
-        uSun: { value: new THREE.Vector3(1, 0, 0) },
       },
       vertexShader: cloudVertex,
       fragmentShader: cloudFragment,
@@ -247,14 +175,14 @@ export function createGlobe(canvas, labelHost) {
   scene.add(clouds);
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(1.065, 64, 48),
+    new THREE.SphereGeometry(1.035, 64, 48),
     new THREE.ShaderMaterial({
       vertexShader: atmoVertex,
       fragmentShader: atmoFragment,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.FrontSide,
+      side: THREE.BackSide,
     }),
   );
   scene.add(atmosphere);
@@ -371,7 +299,6 @@ export function createGlobe(canvas, labelHost) {
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const sunTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
   const poseCam = new THREE.Vector3();
@@ -706,11 +633,6 @@ export function createGlobe(canvas, labelHost) {
     clouds.rotation.y += 0.00015;
 
     const gmst = gstime(date);
-    const sunEci = sunPos(jday(date)).rsun;
-    const sunEcf = eciToEcf(sunEci, gmst);
-    sunTarget.set(sunEcf.x, sunEcf.z, -sunEcf.y).normalize();
-    sun.position.copy(sunTarget).multiplyScalar(14);
-    clouds.material.uniforms.uSun.value.copy(sunTarget);
 
     if (sats.length) refreshBudget(date, timeScale);
 
