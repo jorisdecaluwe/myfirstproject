@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css" />
+    <link rel="stylesheet" href="src/style.css?v=5" />
     <script type="importmap">
       {
         "imports": {
@@ -174,14 +174,15 @@
         <dl class="sheet" id="d-satcat"></dl>
       </article>
 
+      <div class="zoom-pad">
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      </div>
+
       <div class="tooltip" id="tooltip" hidden></div>
 
       <div class="dock">
         <time id="clock">—</time>
-        <div class="zoom-pad">
-          <button type="button" id="zoom-in">Zoom in</button>
-          <button type="button" id="zoom-out">Zoom out</button>
-        </div>
         <div class="dock-tools">
           <button type="button" id="pause" aria-pressed="false">Pause</button>
           <div class="speeds" id="speeds">
