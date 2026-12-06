@@ -545,7 +545,7 @@ function resetVisibility() {
   visToken += 1;
   if (!els.visList) return;
   els.visList.replaceChildren();
-  els.visStatus.textContent = 'From the place in the catalog, or from this device. Above 10° counts as visible.';
+  els.visStatus.textContent = 'Above 10° from the place in the catalog, or from this device.';
 }
 
 function utcStamp(ms) {

@@ -265,7 +265,7 @@ section { margin-top: 16px; }
 .detail h3 { margin: 16px 0 8px; }
 .identity { margin: 0; }
 .close { position: absolute; top: 14px; right: 14px; }
-.actions { display: flex; gap: 8px; margin: 12px 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .actions button { padding: 8px 14px; }
 .notify button { padding: 8px 14px; }
 .actions button[aria-pressed="true"] {
