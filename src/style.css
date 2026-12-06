@@ -130,6 +130,7 @@ html[data-menu="open"] .panel { transform: none; }
 .search input:focus { border-color: rgba(228, 194, 122, 0.7); }
 
 .place-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.place-when { grid-column: 1 / -1; }
 .place-grid label, .notify-row { display: grid; gap: 6px; }
 .place-grid label, .notify { color: var(--faint); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
 .place-grid input, .notify input {

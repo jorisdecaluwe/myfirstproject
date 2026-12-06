@@ -44,17 +44,21 @@
           <div class="section-head">
             <h2>Over a place</h2>
           </div>
-          <p class="hint">Find an object that crosses a spot in the next 12 hours, at least 10° up. My location moves the view to where this device is. Mail and text open your own apps with that pass filled in.</p>
+          <p class="hint">Find an object that crosses a spot in the next 12 hours, at least 10° up. Up at that time lists the filtered objects above the spot at one moment. Mail and text open your own apps with a pass filled in.</p>
           <div class="place-grid">
             <label>Latitude<input id="place-lat" inputmode="decimal" placeholder="50.85" autocomplete="off" /></label>
             <label>Longitude<input id="place-lon" inputmode="decimal" placeholder="4.35" autocomplete="off" /></label>
+            <label class="place-when">Local time<input id="place-time" type="datetime-local" /></label>
           </div>
           <div class="actions place-actions">
             <button type="button" id="place-here">This device</button>
             <button type="button" id="place-find">Find passes</button>
+            <button type="button" id="place-at">Up at that time</button>
           </div>
           <p class="hint" id="place-status"></p>
           <div id="place-list" class="pass-list"></div>
+          <p class="hint" id="place-at-status"></p>
+          <div id="place-at-list" class="list"></div>
           <div class="notify" id="notify" hidden>
             <p class="hint" id="notify-summary"></p>
             <div class="notify-row">

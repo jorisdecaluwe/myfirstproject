@@ -9,7 +9,7 @@ import {
   loadCatalog,
 } from './catalog.js';
 import { createGlobe } from './globe.js';
-import { findObjectPasses, findPasses } from './passes.js';
+import { findObjectPasses, findOverhead, findPasses } from './passes.js';
 
 const canvas = document.querySelector('#scene');
 const labels = document.querySelector('#labels');
@@ -38,6 +38,10 @@ const els = {
   placeFind: document.querySelector('#place-find'),
   placeStatus: document.querySelector('#place-status'),
   placeList: document.querySelector('#place-list'),
+  placeTime: document.querySelector('#place-time'),
+  placeAt: document.querySelector('#place-at'),
+  placeAtStatus: document.querySelector('#place-at-status'),
+  placeAtList: document.querySelector('#place-at-list'),
   visStatus: document.querySelector('#d-vis-status'),
   visList: document.querySelector('#d-vis-list'),
   notify: document.querySelector('#notify'),
@@ -515,6 +519,97 @@ async function runPlaceSearch() {
   }
 }
 
+let atToken = 0;
+
+function localStamp(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function holdClock(ms) {
+  state.sim = ms;
+  state.paused = true;
+  els.pause.setAttribute('aria-pressed', 'true');
+  els.pause.textContent = 'Play';
+}
+
+function renderOverhead(hits) {
+  const shown = hits.slice(0, 40);
+  if (!shown.length) {
+    els.placeAtList.replaceChildren();
+    return;
+  }
+  els.placeAtList.replaceChildren(
+    ...shown.map(({ sat, el }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const swatch = document.createElement('i');
+      swatch.style.background = sat.color;
+      const name = document.createElement('strong');
+      name.textContent = sat.name;
+      const meta = document.createElement('span');
+      meta.textContent = `${Math.round(el)}° up · ${sat.regime.toUpperCase()}`;
+      button.append(swatch, name, meta);
+      button.addEventListener('click', () => select(sat, true));
+      return button;
+    }),
+  );
+}
+
+async function runAtTime() {
+  const place = readPlace();
+  if (!place) {
+    els.placeAtStatus.textContent = 'Enter a latitude from -90 to 90 and a longitude from -180 to 180.';
+    return;
+  }
+  const when = new Date(els.placeTime.value);
+  if (Number.isNaN(when.getTime())) {
+    els.placeAtStatus.textContent = 'Choose a local time first.';
+    return;
+  }
+  if (!state.sats.length) {
+    els.placeAtStatus.textContent = 'The catalog is still loading.';
+    return;
+  }
+  applyVisibility();
+  const pool = state.sats.filter((sat) => sat.visible);
+  if (!pool.length) {
+    els.placeAtStatus.textContent = 'Nothing matches the current collection, orbit, and search filters.';
+    els.placeAtList.replaceChildren();
+    return;
+  }
+  const token = atToken + 1;
+  atToken = token;
+  els.placeAt.disabled = true;
+  els.placeAtList.replaceChildren();
+  els.placeAtStatus.textContent = 'Checking which filtered objects are up…';
+  holdClock(when.getTime());
+  globe.setPlace(place.latitude, place.longitude);
+  syncFollowButton();
+  try {
+    const hits = await findOverhead({
+      sats: pool,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      at: when.getTime(),
+      shouldStop: () => token !== atToken,
+      onProgress: (message) => {
+        if (token === atToken) els.placeAtStatus.textContent = message;
+      },
+    });
+    if (token !== atToken) return;
+    renderOverhead(hits);
+    const extra = hits.length > 40 ? ` Showing the 40 highest of ${hits.length.toLocaleString('en-US')}.` : '';
+    els.placeAtStatus.textContent = hits.length
+      ? `${hits.length.toLocaleString('en-US')} filtered object${hits.length === 1 ? ' is' : 's are'} at least 10° up then. The clock is paused at that moment.${extra}`
+      : 'Nothing in the current filters is at least 10° up at that time.';
+  } catch {
+    if (token === atToken) els.placeAtStatus.textContent = 'The time search stopped. Try again.';
+  } finally {
+    if (token === atToken) els.placeAt.disabled = false;
+  }
+}
+
 function setMenu(open) {
   const menu = document.querySelector('#menu');
   document.documentElement.dataset.menu = open ? 'open' : 'closed';
@@ -707,6 +802,10 @@ document.querySelector('#place-here').addEventListener('click', askObservation);
 document.querySelector('#observe').addEventListener('click', askObservation);
 els.placeFind.addEventListener('click', () => {
   runPlaceSearch();
+});
+els.placeTime.value = localStamp(new Date());
+els.placeAt.addEventListener('click', () => {
+  runAtTime();
 });
 els.notifyEmail.addEventListener('input', renderNotify);
 els.notifyPhone.addEventListener('input', renderNotify);

@@ -150,6 +150,42 @@ export async function findPasses({
   return [...nextByNorad.values()].sort((a, b) => a.peak - b.peak || b.maxEl - a.maxEl);
 }
 
+export async function findOverhead({
+  sats,
+  latitude,
+  longitude,
+  at = Date.now(),
+  minElevation = 10,
+  shouldStop,
+  onProgress,
+}) {
+  const lat = latitude * DEG;
+  const lon = longitude * DEG;
+  const when = new Date(at);
+  const observer = { latitude: lat, longitude: lon, height: 0.05 };
+  const hits = [];
+
+  for (let i = 0; i < sats.length; i += 1) {
+    if (i % 80 === 0) {
+      if (shouldStop?.()) return [];
+      onProgress?.(`Checking the sky · ${i.toLocaleString('en-US')} of ${sats.length.toLocaleString('en-US')}`);
+      await yieldThread();
+    }
+    const sat = sats[i];
+    if (!sat?.satrec) continue;
+    let rec;
+    try {
+      rec = structuredClone(sat.satrec);
+    } catch {
+      continue;
+    }
+    const el = elevationAt(rec, observer, when);
+    if (el != null && el >= minElevation) hits.push({ sat, el });
+  }
+
+  return hits.sort((a, b) => b.el - a.el || a.sat.name.localeCompare(b.sat.name));
+}
+
 export async function findObjectPasses({
   sat,
   latitude,
