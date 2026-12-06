@@ -38,6 +38,8 @@ const els = {
   passCount: document.querySelector('#pass-count'),
   placeLat: document.querySelector('#place-lat'),
   placeLon: document.querySelector('#place-lon'),
+  passQuery: document.querySelector('#pass-query'),
+  passQueryStatus: document.querySelector('#pass-query-status'),
   placeFind: document.querySelector('#place-find'),
   placeStatus: document.querySelector('#place-status'),
   placeList: document.querySelector('#place-list'),
@@ -689,6 +691,45 @@ function renderPlaceList(passes) {
 
 let placeToken = 0;
 
+function passQueryText() {
+  return els.passQuery?.value.trim() || '';
+}
+
+function matchesPassQuery(sat, query) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return sat.name.toLowerCase().includes(q) || String(sat.norad).includes(q) || sat.objectId.toLowerCase().includes(q);
+}
+
+function passCandidates(includeGeo) {
+  applyVisibility();
+  const query = passQueryText();
+  return state.sats.filter((sat) => sat.visible && (includeGeo || sat.regime !== 'geo') && matchesPassQuery(sat, query));
+}
+
+function syncPassQuery() {
+  if (!els.passQueryStatus) return;
+  const query = passQueryText();
+  if (!state.sats.length) {
+    els.passQueryStatus.textContent = query
+      ? 'The catalog is still loading.'
+      : 'Leave empty to include every object turned on in Search.';
+    return;
+  }
+  const pool = passCandidates(true);
+  if (!query) {
+    els.passQueryStatus.textContent = `Every object turned on in Search. ${pool.length.toLocaleString('en-US')} can be checked.`;
+    return;
+  }
+  if (!pool.length) {
+    els.passQueryStatus.textContent = 'No object matches that name.';
+    return;
+  }
+  const names = pool.slice(0, 3).map((sat) => sat.name).join(', ');
+  const more = pool.length > 3 ? `, and ${(pool.length - 3).toLocaleString('en-US')} more` : '';
+  els.passQueryStatus.textContent = `${pool.length.toLocaleString('en-US')} match: ${names}${more}.`;
+}
+
 function selectedPassHours() {
   const button = document.querySelector('#pass-window button[aria-pressed="true"]');
   const hours = Number(button?.dataset.hours);
@@ -713,9 +754,12 @@ async function runPlaceSearch() {
     els.placeStatus.textContent = 'The catalog is still loading.';
     return;
   }
-  const pool = state.sats.filter((sat) => sat.visible && sat.regime !== 'geo');
+  applyVisibility();
+  const pool = passCandidates(false);
   if (!pool.length) {
-    els.placeStatus.textContent = 'Turn a collection on first. Geostationary objects stay in one spot, so they are skipped.';
+    els.placeStatus.textContent = passQueryText()
+      ? 'No object matches that name. Geostationary objects are skipped.'
+      : 'Turn a collection on in Search first. Geostationary objects stay in one spot, so they are skipped.';
     return;
   }
   const hours = selectedPassHours();
@@ -809,9 +853,11 @@ async function runAtTime() {
     return;
   }
   applyVisibility();
-  const pool = state.sats.filter((sat) => sat.visible);
+  const pool = passCandidates(true);
   if (!pool.length) {
-    els.placeAtStatus.textContent = 'Nothing matches the current collection, orbit, and search filters.';
+    els.placeAtStatus.textContent = passQueryText()
+      ? 'No object matches that name.'
+      : 'Nothing matches the current collection, orbit, and search filters.';
     els.placeAtList.replaceChildren();
     return;
   }
@@ -1098,6 +1144,11 @@ document.querySelector('#pass-window').addEventListener('click', (event) => {
   for (const node of document.querySelectorAll('#pass-window button')) {
     node.setAttribute('aria-pressed', String(node === button));
   }
+});
+let passQueryTimer = 0;
+els.passQuery.addEventListener('input', () => {
+  window.clearTimeout(passQueryTimer);
+  passQueryTimer = window.setTimeout(syncPassQuery, 80);
 });
 document.querySelector('#place-here').addEventListener('click', askObservation);
 document.querySelector('#observe').addEventListener('click', askObservation);

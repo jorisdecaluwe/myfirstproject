@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?v=11" />
+    <link rel="stylesheet" href="src/style.css?v=12" />
     <script type="importmap">
       {
         "imports": {
@@ -81,6 +81,11 @@
           <label>Latitude<input id="place-lat" inputmode="decimal" placeholder="50.85" autocomplete="off" /></label>
           <label>Longitude<input id="place-lon" inputmode="decimal" placeholder="4.35" autocomplete="off" /></label>
         </div>
+        <label class="search pass-objects">
+          <span>Objects</span>
+          <input id="pass-query" type="search" placeholder="Name or NORAD id. Empty includes all" autocomplete="off" />
+        </label>
+        <p class="hint" id="pass-query-status">Leave empty to include every object turned on in Search.</p>
         <div class="actions place-actions">
           <button type="button" id="place-here">This device</button>
           <button type="button" id="place-find">Find passes</button>
@@ -242,6 +247,6 @@
         </div>
       </div>
     </div>
-    <script type="module" src="src/main.js?v=11"></script>
+    <script type="module" src="src/main.js?v=12"></script>
   </body>
 </html>
