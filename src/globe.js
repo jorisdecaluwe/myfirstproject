@@ -794,6 +794,12 @@ export function createGlobe(canvas, labelHost) {
       if (date.getTime() - orbitStamp > 4000) updateOrbit(selectedSat, date);
       frameObject(satScene, poseCam, poseTarget);
       if (follow) {
+        const zoomed = THREE.MathUtils.clamp(
+          camera.position.distanceTo(controls.target),
+          controls.minDistance,
+          controls.maxDistance,
+        );
+        frameObject(satScene, poseCam, poseTarget, zoomed);
         camera.position.copy(poseCam);
         controls.target.copy(poseTarget);
         camera.lookAt(controls.target);
@@ -892,11 +898,11 @@ export function createGlobe(canvas, labelHost) {
     return -deltaPx * worldPerPx;
   }
 
-  function frameObject(satPos, outCam, outTarget) {
+  function frameObject(satPos, outCam, outTarget, distance) {
     poseRadial.copy(satPos);
     if (poseRadial.lengthSq() < 1e-6) poseRadial.set(0, 1, 0);
     else poseRadial.normalize();
-    const standOff = THREE.MathUtils.clamp(0.16 + Math.max(0, satPos.length() - 1) * 0.05, 0.16, 0.48);
+    const standOff = distance ?? THREE.MathUtils.clamp(0.16 + Math.max(0, satPos.length() - 1) * 0.05, 0.16, 0.48);
     poseRight.crossVectors(worldUp, poseRadial);
     if (poseRight.lengthSq() < 1e-6) poseRight.set(1, 0, 0);
     else poseRight.normalize();
