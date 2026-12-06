@@ -50,6 +50,9 @@ const els = {
   notifyPhone: document.querySelector('#notify-phone'),
   notifyMail: document.querySelector('#notify-mail'),
   notifySms: document.querySelector('#notify-sms'),
+  notifySave: document.querySelector('#notify-save'),
+  remindStatus: document.querySelector('#remind-status'),
+  remindList: document.querySelector('#remind-list'),
 };
 
 const enabledCats = new Set(CATEGORIES.map((c) => c.id));
@@ -436,6 +439,124 @@ function renderNotify() {
   els.notifySms.dataset.url = `sms:${phone}?&body=${encodeURIComponent(text)}`;
 }
 
+const REMIND_KEY = 'orbita-reminders';
+
+function loadReminders() {
+  try {
+    const data = JSON.parse(localStorage.getItem(REMIND_KEY) || '[]');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeReminders(items) {
+  localStorage.setItem(REMIND_KEY, JSON.stringify(items));
+}
+
+function icsStamp(ms) {
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
+}
+
+function icsText(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+function reminderRecord(pass, place) {
+  return {
+    id: `${pass.sat.norad}-${pass.rise}`,
+    norad: pass.sat.norad,
+    name: pass.sat.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    rise: pass.rise,
+    peak: pass.peak,
+    set: pass.set,
+    maxEl: pass.maxEl,
+    text: passText(pass, place),
+  };
+}
+
+function calendarFile(item) {
+  const body = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Orbita//Pass//EN',
+    'BEGIN:VEVENT',
+    `UID:${item.id}@orbita`,
+    `DTSTAMP:${icsStamp(Date.now())}`,
+    `DTSTART:${icsStamp(item.rise)}`,
+    `DTEND:${icsStamp(item.set)}`,
+    `SUMMARY:${icsText(item.text.split('\n')[0])}`,
+    `DESCRIPTION:${icsText(item.text)}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT10M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${icsText(`${item.name} rises in 10 minutes`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const blob = new Blob([body], { type: 'text/calendar' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${item.name.replace(/[^\w.-]+/g, '-')}.ics`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function renderReminders() {
+  const items = loadReminders().sort((a, b) => a.rise - b.rise);
+  if (!items.length) {
+    els.remindList.replaceChildren();
+    els.remindStatus.textContent = 'Passes you save stay on this device.';
+    return;
+  }
+  els.remindStatus.textContent = `${items.length} saved on this device. Open the calendar file to be reminded.`;
+  els.remindList.replaceChildren(
+    ...items.map((item) => {
+      const row = document.createElement('div');
+      row.className = 'remind-row';
+      const button = document.createElement('button');
+      button.type = 'button';
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const meta = document.createElement('span');
+      const where = `${Number(item.latitude).toFixed(2)}°, ${Number(item.longitude).toFixed(2)}°`;
+      meta.textContent = `${utcStamp(item.rise)} · ${Math.round(item.maxEl)}° up · ${where}`;
+      button.append(name, meta);
+      button.addEventListener('click', () => {
+        const sat = state.sats.find((entry) => entry.norad === item.norad);
+        if (sat) select(sat, true);
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', () => {
+        storeReminders(loadReminders().filter((entry) => entry.id !== item.id));
+        renderReminders();
+      });
+      row.append(button, remove);
+      return row;
+    }),
+  );
+}
+
+function saveReminder(pass, place) {
+  const item = reminderRecord(pass, place);
+  const items = loadReminders().filter((entry) => entry.id !== item.id);
+  items.push(item);
+  storeReminders(items);
+  calendarFile(item);
+  renderReminders();
+  els.remindStatus.textContent = `${item.name} is saved. The calendar file reminds you 10 minutes before it rises.`;
+}
+
 function renderPlaceList(passes) {
   const shown = passes.slice(0, 8);
   if (!shown.length) {
@@ -703,7 +824,19 @@ async function checkVisibility() {
     ? `${passes.length} time${passes.length === 1 ? '' : 's'} above 10° from ${where} in the next 24 hours.${extra}`
     : `Not above 10° from ${where} in the next 24 hours.`;
   els.visList.replaceChildren(
-    ...shown.map((pass) => Object.assign(document.createElement('p'), { className: 'hint', textContent: visibilityLine(pass) })),
+    ...shown.map((pass) => {
+      const row = document.createElement('div');
+      row.className = 'vis-row';
+      const text = document.createElement('p');
+      text.className = 'hint';
+      text.textContent = visibilityLine(pass);
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.textContent = 'Save';
+      save.addEventListener('click', () => saveReminder(pass, place));
+      row.append(text, save);
+      return row;
+    }),
   );
 }
 
@@ -815,6 +948,10 @@ els.notifyMail.addEventListener('click', () => {
 els.notifySms.addEventListener('click', () => {
   if (els.notifySms.dataset.url) openLink(els.notifySms.dataset.url);
 });
+els.notifySave.addEventListener('click', () => {
+  if (state.alert && state.place) saveReminder(state.alert, state.place);
+});
+renderReminders();
 
 document.querySelector('#menu').addEventListener('click', () => {
   setMenu(document.documentElement.dataset.menu !== 'open');

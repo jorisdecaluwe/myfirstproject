@@ -151,6 +151,8 @@ html[data-menu="open"] .panel { transform: none; }
 .notify[hidden] { display: none; }
 .notify-row { grid-template-columns: 1fr auto; align-items: end; }
 .notify-row button { align-self: stretch; }
+.remind-row, .vis-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.vis-row .hint { margin: 0; }
 
 .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .quick button, .chips button, .segment button, .actions button, .notify button, .dock button, .text-buttons button, .close {
@@ -247,6 +249,12 @@ section { margin-top: 16px; }
 .list button[aria-current="true"], .list button:hover {
   background: var(--wash);
   border-color: var(--line);
+}
+.remind-row > button:last-child {
+  width: auto;
+  display: inline-flex;
+  padding: 7px 10px;
+  white-space: nowrap;
 }
 .empty { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
 
