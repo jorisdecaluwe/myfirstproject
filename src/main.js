@@ -399,7 +399,7 @@ function renderDetail(live) {
   document.querySelector('#d-cat').textContent = cat?.label ?? sat.category;
   document.querySelector('#d-name').textContent = sat.name;
   document.querySelector('#d-id').textContent = `NORAD ${sat.norad} · ${sat.objectId || 'no designator'}`;
-  document.querySelector('#d-more').href = `https://celestrak.org/satcat/records.php?CATNR=${sat.norad}`;
+  document.querySelector('#d-more').href = `https://www.n2yo.com/satellite/?s=${sat.norad}`;
   document.querySelector('#d-summary').textContent = `${cat?.label ?? 'Object'} in ${REGIME_NAME[sat.regime] ?? sat.regime}. The position on the globe is an SGP4 propagation of the CelesTrak element set from ${ageOf(sat.epoch)}.`;
   fillSheet(document.querySelector('#d-metrics'), [
     ['Altitude', live ? formatKm(live.alt, 0) : '…'],
