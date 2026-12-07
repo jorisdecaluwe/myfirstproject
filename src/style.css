@@ -290,6 +290,7 @@ section { margin-top: 16px; }
 .detail h2 { margin: 4px 64px 4px 0; font-size: 34px; line-height: 0.95; }
 .detail h3 { margin: 16px 0 8px; }
 .identity { margin: 0; }
+#d-more { color: var(--gold-2); text-decoration: underline; text-underline-offset: 2px; }
 .close { position: absolute; top: 14px; right: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .actions button { padding: 8px 14px; }
