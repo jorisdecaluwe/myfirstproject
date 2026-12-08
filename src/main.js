@@ -38,6 +38,8 @@ const els = {
   passCount: document.querySelector('#pass-count'),
   placeLat: document.querySelector('#place-lat'),
   placeLon: document.querySelector('#place-lon'),
+  skyStatus: document.querySelector('#sky-status'),
+  skyHours: document.querySelector('#sky-hours'),
   passQuery: document.querySelector('#pass-query'),
   passQueryStatus: document.querySelector('#pass-query-status'),
   placeFind: document.querySelector('#place-find'),
@@ -1100,6 +1102,93 @@ els.search.addEventListener('input', () => {
   }, 80);
 });
 
+function skyWord(cloud, rain) {
+  if (rain >= 50) return 'Wet';
+  if (cloud <= 25) return 'Clear';
+  if (cloud <= 60) return 'Partly';
+  return 'Cloudy';
+}
+
+function hourLabel(iso) {
+  return String(iso).slice(11, 16);
+}
+
+function describeSky(rows) {
+  const clear = (row) => row.cloud <= 25 && row.rain < 40;
+  let run = 0;
+  while (run < rows.length && clear(rows[run])) run += 1;
+  if (run >= rows.length) return `Clear through ${hourLabel(rows[rows.length - 1].time)}. Cloud cover stays low.`;
+  if (run >= 1) return `Clear until ${hourLabel(rows[run].time)}, then ${skyWord(rows[run].cloud, rows[run].rain).toLowerCase()}.`;
+  let wait = 0;
+  while (wait < rows.length && !clear(rows[wait])) wait += 1;
+  if (wait >= rows.length) return `Not clear in the next ${rows.length} hours. Cloud cover stays high.`;
+  return `Cloudy until ${hourLabel(rows[wait].time)}, then clearer.`;
+}
+
+let skyToken = 0;
+let skyTimer = 0;
+
+async function loadSky() {
+  const place = readPlace();
+  if (!els.skyStatus || !els.skyHours) return;
+  if (!place) {
+    els.skyStatus.textContent = 'Enter a latitude and longitude to see if the sky is clear.';
+    els.skyHours.replaceChildren();
+    return;
+  }
+  const token = skyToken + 1;
+  skyToken = token;
+  els.skyStatus.textContent = 'Checking cloud cover…';
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&hourly=cloud_cover,precipitation_probability&forecast_hours=18&timezone=auto`;
+  try {
+    const res = await fetch(url);
+    if (token !== skyToken) return;
+    if (!res.ok) throw new Error('sky');
+    const data = await res.json();
+    if (token !== skyToken) return;
+    const times = data.hourly?.time || [];
+    const clouds = data.hourly?.cloud_cover || [];
+    const rains = data.hourly?.precipitation_probability || [];
+    const offset = Number(data.utc_offset_seconds) || 0;
+    const rows = [];
+    for (let i = 0; i < times.length; i += 1) {
+      const utcMs = Date.parse(`${times[i]}:00Z`) - offset * 1000;
+      if (!Number.isFinite(utcMs) || utcMs + 3600000 < Date.now()) continue;
+      const cloud = Number(clouds[i]);
+      const rain = Number(rains[i]);
+      if (!Number.isFinite(cloud)) continue;
+      rows.push({ time: times[i], cloud, rain: Number.isFinite(rain) ? rain : 0 });
+    }
+    const shown = rows.slice(0, 12);
+    if (!shown.length) throw new Error('empty');
+    els.skyHours.replaceChildren(
+      ...shown.map((row) => {
+        const word = skyWord(row.cloud, row.rain);
+        const cell = document.createElement('div');
+        cell.className = `sky-hour ${word.toLowerCase()}`;
+        const hour = document.createElement('b');
+        const name = document.createElement('span');
+        const cover = document.createElement('span');
+        hour.textContent = hourLabel(row.time);
+        name.textContent = word;
+        cover.textContent = `${Math.round(row.cloud)}% cloud`;
+        cell.append(hour, name, cover);
+        return cell;
+      }),
+    );
+    els.skyStatus.textContent = describeSky(shown);
+  } catch {
+    if (token !== skyToken) return;
+    els.skyHours.replaceChildren();
+    els.skyStatus.textContent = 'The sky forecast did not load. Try again in a moment.';
+  }
+}
+
+function scheduleSky() {
+  window.clearTimeout(skyTimer);
+  skyTimer = window.setTimeout(loadSky, 400);
+}
+
 function showObservation(lat, lon) {
   els.placeLat.value = lat.toFixed(4);
   els.placeLon.value = lon.toFixed(4);
@@ -1108,6 +1197,7 @@ function showObservation(lat, lon) {
   setPasses(true);
   globe.setPlace(lat, lon);
   syncFollowButton();
+  scheduleSky();
   const message = `Observing from ${lat.toFixed(2)}°, ${lon.toFixed(2)}°.`;
   els.placeStatus.textContent = message;
   els.status.hidden = false;
@@ -1151,6 +1241,8 @@ els.passQuery.addEventListener('input', () => {
   window.clearTimeout(passQueryTimer);
   passQueryTimer = window.setTimeout(syncPassQuery, 80);
 });
+els.placeLat.addEventListener('input', scheduleSky);
+els.placeLon.addEventListener('input', scheduleSky);
 document.querySelector('#place-here').addEventListener('click', askObservation);
 document.querySelector('#observe').addEventListener('click', askObservation);
 els.placeFind.addEventListener('click', () => {
