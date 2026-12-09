@@ -240,7 +240,7 @@ function refreshList() {
     const track = document.createElement('button');
     track.type = 'button';
     const tracking = state.selected?.norad === sat.norad && globe.isFollowing();
-    track.textContent = tracking ? 'Tracking' : 'Track';
+    track.textContent = tracking ? 'Following' : 'Follow';
     track.setAttribute('aria-pressed', String(tracking));
     track.addEventListener('click', () => {
       if (tracking) {
@@ -317,7 +317,7 @@ function renderFilterHits() {
     const track = document.createElement('button');
     track.type = 'button';
     const tracking = state.selected?.norad === sat.norad && globe.isFollowing();
-    track.textContent = tracking ? 'Tracking' : 'Track live';
+    track.textContent = tracking ? 'Following' : 'Follow';
     track.setAttribute('aria-pressed', String(tracking));
     track.addEventListener('click', () => {
       if (tracking) {
@@ -716,12 +716,12 @@ function syncPassQuery() {
   if (!state.sats.length) {
     els.passQueryStatus.textContent = query
       ? 'The catalog is still loading.'
-      : 'Leave empty to include every object turned on in Search.';
+      : 'Leave empty to include every object turned on under Globe.';
     return;
   }
   const pool = passCandidates(true);
   if (!query) {
-    els.passQueryStatus.textContent = `Every object turned on in Search. ${pool.length.toLocaleString('en-US')} can be checked.`;
+    els.passQueryStatus.textContent = `Every object turned on under Globe. ${pool.length.toLocaleString('en-US')} can be checked.`;
     return;
   }
   if (!pool.length) {
@@ -904,7 +904,7 @@ function setMenu(open) {
   const menu = document.querySelector('#menu');
   document.documentElement.dataset.menu = open ? 'open' : 'closed';
   menu.setAttribute('aria-expanded', String(open));
-  menu.textContent = open ? 'Close' : 'Catalog';
+  menu.textContent = 'Objects';
 }
 
 function setFilters(open) {
@@ -915,7 +915,7 @@ function setFilters(open) {
   const toggle = document.querySelector('#filters-toggle');
   document.documentElement.dataset.filters = open ? 'open' : 'closed';
   toggle.setAttribute('aria-expanded', String(open));
-  toggle.textContent = open ? 'Hide search' : 'Search';
+  toggle.textContent = 'Globe';
 }
 
 function setPasses(open) {
@@ -926,14 +926,14 @@ function setPasses(open) {
   const toggle = document.querySelector('#passes-toggle');
   document.documentElement.dataset.passes = open ? 'open' : 'closed';
   toggle.setAttribute('aria-expanded', String(open));
-  toggle.textContent = open ? 'Hide passes' : 'Passes';
+  toggle.textContent = 'Overhead';
 }
 
 function syncFollowButton() {
   const on = globe.isFollowing();
   document.documentElement.dataset.follow = on ? 'open' : 'closed';
   els.follow.setAttribute('aria-pressed', String(on));
-  els.follow.textContent = on ? 'Tracking' : 'Track';
+  els.follow.textContent = on ? 'Following' : 'Follow';
   syncTrackBar();
 }
 
@@ -947,9 +947,9 @@ function syncTrackBar() {
   const sat = state.selected;
   const on = Boolean(sat) && globe.isFollowing();
   if (!els.trackName || !els.trackObject) return;
-  els.trackName.textContent = sat ? sat.name : 'Select an object to track it';
+  els.trackName.textContent = sat ? sat.name : 'Nothing selected';
   els.trackObject.disabled = !sat;
-  els.trackObject.textContent = on ? 'Tracking' : 'Track';
+  els.trackObject.textContent = on ? 'Following' : 'Follow';
   els.trackObject.setAttribute('aria-pressed', String(on));
 }
 
@@ -970,7 +970,7 @@ function resetVisibility() {
   visToken += 1;
   if (!els.visList) return;
   els.visList.replaceChildren();
-  els.visStatus.textContent = 'Above 10° from the place in the catalog, or from this device.';
+  els.visStatus.textContent = 'The next times it is at least 10° above the place in Overhead.';
 }
 
 function utcStamp(ms) {
@@ -1016,7 +1016,7 @@ async function checkVisibility() {
   const place = await ensurePlace();
   if (token !== visToken || state.selected?.norad !== sat.norad) return;
   if (!place) {
-    els.visStatus.textContent = 'No location yet. Open Passes and enter a latitude and longitude, or allow this device.';
+    els.visStatus.textContent = 'No place yet. Open Overhead and enter a latitude and longitude, or use My location.';
     return;
   }
   els.visStatus.textContent = `Checking the next 24 hours from ${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°…`;
@@ -1132,7 +1132,7 @@ async function loadSky() {
   const place = readPlace();
   if (!els.skyStatus || !els.skyHours) return;
   if (!place) {
-    els.skyStatus.textContent = 'Enter a latitude and longitude to see if the sky is clear.';
+    els.skyStatus.textContent = 'Enter a latitude and longitude, or use My location.';
     els.skyHours.replaceChildren();
     return;
   }

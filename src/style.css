@@ -610,6 +610,8 @@ html[data-passes="closed"] #passes {
 .filter-hits .empty { margin: 0; }
 .filters .filter-block { margin-top: 12px; }
 .filters .section-head { margin-bottom: 6px; }
+.filters .section-head:first-child { margin-top: 0; }
+.filters > .hint { margin-bottom: 10px; }
 
 @media (max-width: 820px) {
   .zoom-pad,
