@@ -20,6 +20,8 @@ const els = {
   loaderMsg: document.querySelector('#loader-msg'),
   status: document.querySelector('#status'),
   search: document.querySelector('#search'),
+  searchSelected: document.querySelector('#search-selected'),
+  passSelected: document.querySelector('#pass-selected'),
   filterHits: document.querySelector('#filter-hits'),
   trackName: document.querySelector('#track-name'),
   trackObject: document.querySelector('#track-object'),
@@ -286,6 +288,29 @@ function goTo(sat, live) {
   }
 }
 
+function queryMatch(sat, q) {
+  return sat.name.toLowerCase().includes(q) || String(sat.norad).includes(q) || sat.objectId.toLowerCase().includes(q);
+}
+
+function searchCatalog() {
+  const q = state.query.toLowerCase();
+  const list = state.sats.filter((sat) => queryMatch(sat, q));
+  list.sort((a, b) => {
+    const as = a.name.toLowerCase().startsWith(q) || String(a.norad).startsWith(q) ? 0 : 1;
+    const bs = b.name.toLowerCase().startsWith(q) || String(b.norad).startsWith(q) ? 0 : 1;
+    if (as !== bs) return as - bs;
+    return a.name.localeCompare(b.name);
+  });
+  return list;
+}
+
+function ensureDrawn(sat) {
+  enabledCats.add(sat.category);
+  enabledOrbits.add(sat.regime);
+  renderChips();
+  renderOrbits();
+}
+
 function renderFilterHits() {
   const box = els.filterHits;
   if (!box) return;
@@ -294,13 +319,14 @@ function renderFilterHits() {
     box.replaceChildren();
     return;
   }
-  const list = filtered().slice(0, 6);
+  const found = searchCatalog();
+  const list = found.slice(0, 6);
   box.hidden = false;
   if (!list.length) {
     box.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: 'Nothing matches.' }));
     return;
   }
-  const total = filtered().length;
+  const total = found.length;
   const rows = list.map((sat) => {
     const row = document.createElement('div');
     row.className = 'hit-row';
@@ -309,11 +335,17 @@ function renderFilterHits() {
     name.className = 'hit-name';
     name.textContent = sat.name;
     if (state.selected?.norad === sat.norad) name.setAttribute('aria-current', 'true');
-    name.addEventListener('click', () => goTo(sat, false));
+    name.addEventListener('click', () => {
+      ensureDrawn(sat);
+      goTo(sat, false);
+    });
     const go = document.createElement('button');
     go.type = 'button';
     go.textContent = 'Go';
-    go.addEventListener('click', () => goTo(sat, false));
+    go.addEventListener('click', () => {
+      ensureDrawn(sat);
+      goTo(sat, false);
+    });
     const track = document.createElement('button');
     track.type = 'button';
     const tracking = state.selected?.norad === sat.norad && globe.isFollowing();
@@ -326,6 +358,7 @@ function renderFilterHits() {
         refreshList();
         return;
       }
+      ensureDrawn(sat);
       goTo(sat, true);
     });
     row.append(name, go, track);
@@ -900,6 +933,7 @@ function setMenu(open) {
   if (open) {
     setFilters(false);
     setPasses(false);
+    setHelp(false);
   }
   const menu = document.querySelector('#menu');
   document.documentElement.dataset.menu = open ? 'open' : 'closed';
@@ -911,6 +945,7 @@ function setFilters(open) {
   if (open) {
     setMenu(false);
     setPasses(false);
+    setHelp(false);
   }
   const toggle = document.querySelector('#filters-toggle');
   document.documentElement.dataset.filters = open ? 'open' : 'closed';
@@ -922,11 +957,24 @@ function setPasses(open) {
   if (open) {
     setMenu(false);
     setFilters(false);
+    setHelp(false);
   }
   const toggle = document.querySelector('#passes-toggle');
   document.documentElement.dataset.passes = open ? 'open' : 'closed';
   toggle.setAttribute('aria-expanded', String(open));
   toggle.textContent = 'Overhead';
+}
+
+function setHelp(open) {
+  if (open) {
+    setMenu(false);
+    setFilters(false);
+    setPasses(false);
+  }
+  const toggle = document.querySelector('#help-toggle');
+  document.documentElement.dataset.help = open ? 'open' : 'closed';
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.textContent = 'Help';
 }
 
 function syncFollowButton() {
@@ -941,6 +989,7 @@ function revealTrackedView() {
   setFilters(false);
   setPasses(false);
   setMenu(false);
+  setHelp(false);
 }
 
 function syncTrackBar() {
@@ -951,6 +1000,26 @@ function syncTrackBar() {
   els.trackObject.disabled = !sat;
   els.trackObject.textContent = on ? 'Following' : 'Follow';
   els.trackObject.setAttribute('aria-pressed', String(on));
+  if (els.searchSelected) els.searchSelected.disabled = !sat;
+  if (els.passSelected) els.passSelected.disabled = !sat;
+}
+
+function useSelectedInSearch() {
+  const sat = state.selected;
+  if (!sat) return;
+  ensureDrawn(sat);
+  els.search.value = String(sat.norad);
+  state.query = String(sat.norad);
+  setFilters(true);
+  refreshList();
+}
+
+function useSelectedInPasses() {
+  const sat = state.selected;
+  if (!sat) return;
+  els.passQuery.value = String(sat.norad);
+  setPasses(true);
+  syncPassQuery();
 }
 
 function select(sat, fly) {
@@ -1094,6 +1163,8 @@ document.querySelector('#orbit-none').addEventListener('click', () => {
 });
 
 let searchTimer = 0;
+els.searchSelected.addEventListener('click', useSelectedInSearch);
+els.passSelected.addEventListener('click', useSelectedInPasses);
 els.search.addEventListener('input', () => {
   window.clearTimeout(searchTimer);
   searchTimer = window.setTimeout(() => {
@@ -1274,6 +1345,9 @@ document.querySelector('#filters-toggle').addEventListener('click', () => {
 document.querySelector('#passes-toggle').addEventListener('click', () => {
   setPasses(document.documentElement.dataset.passes !== 'open');
 });
+document.querySelector('#help-toggle').addEventListener('click', () => {
+  setHelp(document.documentElement.dataset.help !== 'open');
+});
 
 els.pause.addEventListener('click', () => {
   state.paused = !state.paused;
@@ -1380,6 +1454,8 @@ window.addEventListener('keydown', (event) => {
       els.search.value = '';
       state.query = '';
       refreshList();
+    } else if (document.documentElement.dataset.help === 'open') {
+      setHelp(false);
     } else if (document.documentElement.dataset.menu === 'open') {
       setMenu(false);
     } else clearSelection();

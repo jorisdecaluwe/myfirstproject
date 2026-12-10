@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-menu="closed" data-filters="open" data-passes="closed">
+<html lang="en" data-menu="closed" data-filters="open" data-passes="closed" data-help="closed">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?v=17" />
+    <link rel="stylesheet" href="src/style.css?v=19" />
     <script type="importmap">
       {
         "imports": {
@@ -28,6 +28,7 @@
         <button type="button" id="menu" class="menu-toggle" aria-expanded="false" aria-controls="panel" title="The object list, reminders, and objects near each other">Objects</button>
         <button type="button" id="filters-toggle" class="menu-toggle" aria-expanded="true" aria-controls="filters" title="Search and choose what is drawn">Globe</button>
         <button type="button" id="passes-toggle" class="menu-toggle" aria-expanded="false" aria-controls="passes" title="What passes over a place, and if the sky is clear">Overhead</button>
+        <button type="button" id="help-toggle" class="menu-toggle" aria-expanded="false" aria-controls="help" title="What the words and buttons mean">Help</button>
       </div>
 
       <div class="filters" id="filters">
@@ -39,6 +40,9 @@
           <span>Find an object</span>
           <input id="search" type="search" placeholder="Name, NORAD id, or 1998-067A" autocomplete="off" />
         </label>
+        <div class="actions search-actions">
+          <button type="button" id="search-selected" disabled>Selected object</button>
+        </div>
         <div class="track-bar" id="track-bar">
           <p id="track-name">Nothing selected</p>
           <button type="button" id="track-object" disabled>Follow</button>
@@ -103,6 +107,7 @@
         </label>
         <p class="hint" id="pass-query-status">Leave empty to include every object turned on under Globe.</p>
         <div class="actions place-actions">
+          <button type="button" id="pass-selected" disabled>Selected object</button>
           <button type="button" id="place-find">Find passes</button>
         </div>
         <p class="hint" id="place-status"></p>
@@ -132,6 +137,58 @@
           <button type="button" id="notify-save">Save reminder</button>
           <p class="hint">Saved on this device. The calendar file reminds you 10 minutes before it rises. Orbita does not send the message.</p>
         </div>
+      </section>
+
+      <section class="place" id="help">
+        <div class="section-head">
+          <h2>Help</h2>
+        </div>
+        <p class="hint">One panel is open at a time. The gold button is the open one. Click it again to close it.</p>
+
+        <div class="section-head">
+          <h2>Orbits</h2>
+        </div>
+        <p class="hint"><strong>LEO</strong> Low Earth orbit, under about 2,000 km. Stations and most Starlink satellites are here. A lap takes about 90 minutes.</p>
+        <p class="hint"><strong>MEO</strong> Medium Earth orbit, above 2,000 km and below the daily ring. GPS and the other navigation satellites sit near 20,000 km.</p>
+        <p class="hint"><strong>GEO</strong> Geosynchronous, about 36,000 km up. One lap takes a day, so the satellite stays over the same longitude. Find passes skips these, because they do not rise and set.</p>
+        <p class="hint"><strong>HEO</strong> Highly elliptical. The path is a long oval, low at one end and very high at the other.</p>
+
+        <div class="section-head">
+          <h2>Globe</h2>
+        </div>
+        <p class="hint">Find an object by name, NORAD number, or designator such as 1998-067A. NORAD is the catalog number. Selected object looks up the object that is already open, even if its group was hidden.</p>
+        <p class="hint">Collection chooses which groups are drawn. Click a group to hide it. Shift-click keeps only that group.</p>
+        <p class="hint">Orbit limits the drawing to LEO, MEO, GEO, or HEO.</p>
+        <p class="hint">Follow keeps the camera on the selected object. The clock keeps running.</p>
+
+        <div class="section-head">
+          <h2>Overhead</h2>
+        </div>
+        <p class="hint">Place is a latitude and longitude. My location uses this device.</p>
+        <p class="hint">Sky is the cloud cover there. Clear means 25% cloud or less, and little chance of rain.</p>
+        <p class="hint">How far ahead applies only to Find passes: 6 hours, 12 hours, a day, or 2 days. An object counts when it is at least 10° above the place.</p>
+        <p class="hint">Limit the search keeps the list to one name or NORAD number. Empty uses every object turned on under Globe. Selected object fills that box with the object that is open.</p>
+        <p class="hint">What is up then checks a single local time, and it does include GEO.</p>
+
+        <div class="section-head">
+          <h2>Objects</h2>
+        </div>
+        <p class="hint">Quick picks jump to the ISS, Tiangong, Hubble, or a GPS satellite.</p>
+        <p class="hint">Reminders stay on this device. The calendar file alerts you 10 minutes before the object rises. Mail and Text open your own apps. Orbita does not send the message.</p>
+        <p class="hint">Near each other lists two drawn objects within 40 km. Drawn objects uses the same groups as Globe.</p>
+
+        <div class="section-head">
+          <h2>An object card</h2>
+        </div>
+        <p class="hint">Tap a point on the globe, or a name in a list, to open the card.</p>
+        <p class="hint">Fly to moves the camera there and leaves the clock alone. Follow locks the view on the object. When overhead lists the next times it is at least 10° up from the place in Overhead.</p>
+        <p class="hint">More about this object opens that object's page on N2YO.</p>
+
+        <div class="section-head">
+          <h2>The clock</h2>
+        </div>
+        <p class="hint">The time under the globe is simulated UTC. 1× is real time. 30×, 120×, and 480× run it faster. Now returns to the present.</p>
+        <p class="hint">Drag to turn the globe. Pinch, scroll, or + and − to zoom.</p>
       </section>
 
       <aside class="panel" id="panel">
@@ -258,6 +315,6 @@
         </div>
       </div>
     </div>
-    <script type="module" src="src/main.js?v=17"></script>
+    <script type="module" src="src/main.js?v=19"></script>
   </body>
 </html>
