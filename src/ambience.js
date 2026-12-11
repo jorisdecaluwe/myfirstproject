@@ -1,9 +1,10 @@
 const LAYERS = [
-  { url: 'public/audio/outer-space.mp3', level: 0.62, delay: 0, buffer: null, nextAt: 0 },
-  { url: 'public/audio/persistence.mp3', level: 0.78, delay: 0.45, buffer: null, nextAt: 0 },
+  { url: 'public/audio/outer-space.mp3', level: 0.72, delay: 0, buffer: null, nextAt: 0, gain: 1 },
+  { url: 'public/audio/persistence.mp3', level: 1, delay: 0.3, buffer: null, nextAt: 0, gain: 1 },
 ];
-const VOLUME = 0.34;
+const VOLUME = 0.32;
 const FADE = 1.2;
+const TARGET_RMS = 0.2;
 
 function paint(button, on) {
   button.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -17,6 +18,33 @@ function decodeBuffer(ctx, data) {
     const decoded = ctx.decodeAudioData(data, resolve, reject);
     if (decoded && typeof decoded.then === 'function') decoded.then(resolve, reject);
   });
+}
+
+function normalize(ctx, buffer) {
+  let sum = 0;
+  let peak = 0;
+  let count = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 8) {
+      const sample = data[i];
+      const abs = sample < 0 ? -sample : sample;
+      if (abs > peak) peak = abs;
+      sum += sample * sample;
+      count += 1;
+    }
+  }
+  const rms = Math.sqrt(sum / Math.max(1, count));
+  let gain = TARGET_RMS / Math.max(rms, 0.0001);
+  if (gain > 40) gain = 40;
+  if (Math.abs(gain - 1) < 0.05) return { buffer, gain: 1 };
+  const lifted = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const source = buffer.getChannelData(channel);
+    const dest = lifted.getChannelData(channel);
+    for (let i = 0; i < source.length; i += 1) dest[i] = Math.tanh(source[i] * gain);
+  }
+  return { buffer: lifted, gain };
 }
 
 export function bindSpaceSound(button) {
@@ -57,7 +85,9 @@ export function bindSpaceSound(button) {
         })
         .then((data) => decodeBuffer(live, data))
         .then((decoded) => {
-          layer.buffer = decoded;
+          const lifted = normalize(live, decoded);
+          layer.buffer = lifted.buffer;
+          layer.gain = lifted.gain;
           return layer;
         })
         .catch(() => null);
@@ -117,6 +147,7 @@ export function bindSpaceSound(button) {
     keepAhead();
     timer = window.setInterval(keepAhead, 400);
     button.dataset.audio = 'playing';
+    button.dataset.mix = LAYERS.filter((layer) => layer.buffer).map((layer) => layer.gain.toFixed(1)).join('+');
     window.removeEventListener('pointerdown', unlock, true);
     window.removeEventListener('keydown', unlock, true);
     window.removeEventListener('touchstart', unlock, true);
