@@ -1,16 +1,17 @@
 const LAYERS = [
-  { url: 'public/audio/outer-space.mp3', level: 0.72, delay: 0, buffer: null, nextAt: 0, gain: 1 },
-  { url: 'public/audio/persistence.mp3', level: 1, delay: 0.3, buffer: null, nextAt: 0, gain: 1 },
+  { url: 'public/audio/outer-space.mp3', level: 0.62, delay: 0, buffer: null, nextAt: 0, gain: 1 },
+  { url: 'public/audio/persistence.mp3', level: 0.82, delay: 0.4, buffer: null, nextAt: 0, gain: 1 },
+  { url: 'public/audio/pliocene.mp3', level: 0.7, delay: 1.1, buffer: null, nextAt: 0, gain: 1 },
 ];
-const VOLUME = 0.32;
-const FADE = 1.2;
+const VOLUME = 0.3;
+const FADE = 8;
 const TARGET_RMS = 0.2;
 
 function paint(button, on) {
   button.setAttribute('aria-pressed', on ? 'true' : 'false');
   button.title = on
-    ? 'Two ambient sounds are mixed, at a low volume. Click to turn them off.'
-    : 'Play a quiet mix of two ambient sounds';
+    ? 'Three ambient sounds are mixed, at a low volume. Click to turn them off.'
+    : 'Play a quiet mix of three ambient sounds';
 }
 
 function decodeBuffer(ctx, data) {
@@ -100,17 +101,24 @@ export function bindSpaceSound(button) {
   }
 
   function schedule(layer, when) {
-    const fade = Math.min(FADE, layer.buffer.duration / 8);
+    const fade = Math.min(FADE, layer.buffer.duration / 3);
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();
     src.buffer = layer.buffer;
     src.connect(gain);
     gain.connect(master);
     const end = when + layer.buffer.duration;
-    gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(layer.level, when + fade);
-    gain.gain.setValueAtTime(layer.level, Math.max(when + fade, end - fade));
-    gain.gain.linearRampToValueAtTime(0, end);
+    const steps = 32;
+    const fadeIn = new Float32Array(steps);
+    const fadeOut = new Float32Array(steps);
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1);
+      fadeIn[i] = layer.level * Math.sin(t * Math.PI / 2);
+      fadeOut[i] = layer.level * Math.cos(t * Math.PI / 2);
+    }
+    gain.gain.setValueCurveAtTime(fadeIn, when, fade);
+    gain.gain.setValueAtTime(layer.level, when + fade);
+    gain.gain.setValueCurveAtTime(fadeOut, Math.max(when + fade, end - fade), fade);
     src.start(when);
     src.stop(end + 0.05);
     voices.push(src);
