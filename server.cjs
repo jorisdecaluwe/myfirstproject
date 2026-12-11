@@ -21,6 +21,7 @@ var types = {
   '.jpeg': 'image/jpeg',
   '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
 };
 
 function contained(base, full) {

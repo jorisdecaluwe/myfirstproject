@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?v=28" />
+    <link rel="stylesheet" href="src/style.css?v=30" />
     <script type="importmap">
       {
         "imports": {
@@ -29,7 +29,7 @@
         <button type="button" id="filters-toggle" class="menu-toggle" aria-expanded="true" aria-controls="filters" title="Search and choose what is drawn">Globe</button>
         <button type="button" id="passes-toggle" class="menu-toggle" aria-expanded="false" aria-controls="passes" title="What passes over a place, and if the sky is clear">Overhead</button>
         <button type="button" id="help-toggle" class="menu-toggle" aria-expanded="false" aria-controls="help" title="What the words and buttons mean">Help</button>
-        <button type="button" id="sound-toggle" class="menu-toggle" aria-pressed="true" title="Ambient video is on, at a low volume. Click to turn it off.">Sound</button>
+        <button type="button" id="sound-toggle" class="menu-toggle" aria-pressed="true" title="Ambient sound is on, at a low volume. Click to turn it off.">Sound</button>
       </div>
 
       <div class="filters" id="filters">
@@ -190,7 +190,7 @@
         <div class="section-head">
           <h2>Sound</h2>
         </div>
-        <p class="hint">Sound plays a quiet space-ambient video from YouTube, at a low volume. The small player stays visible. Click Sound to pause it for this visit. A new visit starts it again. If a browser holds the sound back, it begins on the first click or tap.</p>
+        <p class="hint">Sound plays a quiet public-domain space loop, Outer Space by wipics, at a low volume. Nothing extra is shown on the page. Click Sound to turn it off for this visit. A new visit starts it again. If a browser holds the sound back, it begins on the first click or tap.</p>
 
         <div class="section-head">
           <h2>The clock</h2>
@@ -295,10 +295,6 @@
 
       <div class="tooltip" id="tooltip" hidden></div>
 
-      <div class="ambient" id="ambient">
-        <div id="ambient-player"></div>
-      </div>
-
       <div class="dock">
         <time id="clock" title="Simulated time in UTC, the world’s shared clock. 1× matches real time.">—</time>
         <div class="dock-tools">
@@ -327,6 +323,6 @@
         </div>
       </div>
     </div>
-    <script type="module" src="src/main.js?v=29"></script>
+    <script type="module" src="src/main.js?v=30"></script>
   </body>
 </html>

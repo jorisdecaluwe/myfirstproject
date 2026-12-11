@@ -8,7 +8,7 @@ import {
   categoryById,
   loadCatalog,
 } from './catalog.js?v=20';
-import { bindSpaceSound } from './ambience.js?v=29';
+import { bindSpaceSound } from './ambience.js?v=30';
 import { createGlobe } from './globe.js?v=13';
 import { findObjectPasses, findOverhead, findPasses } from './passes.js';
 

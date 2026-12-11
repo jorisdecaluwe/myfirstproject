@@ -357,22 +357,6 @@ dd { margin: 2px 0 0; font-size: 15px; }
   bottom: 28px;
 }
 
-.ambient {
-  position: absolute;
-  z-index: 5;
-  left: 18px;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  width: 200px;
-  height: 113px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  background: #000;
-}
-.ambient[hidden] { display: none; }
-.ambient iframe { display: block; width: 200px; height: 113px; border: 0; }
-
 .dock {
   position: absolute;
   z-index: 4;
@@ -702,13 +686,6 @@ html[data-help="closed"] #help {
     width: auto;
     max-height: min(48vh, 420px);
   }
-  .ambient {
-    left: 12px;
-    bottom: calc(150px + env(safe-area-inset-bottom));
-    width: 168px;
-    height: 94px;
-  }
-  .ambient iframe { width: 168px; height: 94px; }
   .dock {
     left: 12px;
     right: 12px;
