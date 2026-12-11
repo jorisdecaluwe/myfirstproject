@@ -7,7 +7,8 @@ import {
   OWNERS,
   categoryById,
   loadCatalog,
-} from './catalog.js';
+} from './catalog.js?v=20';
+import { bindSpaceSound } from './ambience.js?v=29';
 import { createGlobe } from './globe.js?v=13';
 import { findObjectPasses, findOverhead, findPasses } from './passes.js';
 
@@ -399,7 +400,7 @@ function drawSchematic(sat) {
     el('circle', { cx: ox + rx, cy, r: '3.2', fill: '#f4f0e8' }),
     el('text', { x: '8', y: '18', fill: '#a39c91', 'font-size': '11', 'font-family': 'Courier New, Courier, monospace' }),
   );
-  svg.lastChild.textContent = `${sat.regime.toUpperCase()} · inclination ${sat.incl.toFixed(1)}°`;
+  svg.lastChild.textContent = `${sat.regime.toUpperCase()} · tilt ${sat.incl.toFixed(1)}°`;
 }
 
 function fillSheet(host, rows) {
@@ -433,26 +434,26 @@ function renderDetail(live) {
   const cat = categoryById(sat.category);
   document.querySelector('#d-cat').textContent = cat?.label ?? sat.category;
   document.querySelector('#d-name').textContent = sat.name;
-  document.querySelector('#d-id').textContent = `NORAD ${sat.norad} · ${sat.objectId || 'no designator'}`;
+  document.querySelector('#d-id').textContent = `No. ${sat.norad} · ${sat.objectId || 'no designator'}`;
   document.querySelector('#d-more').href = `https://www.n2yo.com/satellite/?s=${sat.norad}`;
-  document.querySelector('#d-summary').textContent = `${cat?.label ?? 'Object'} in ${REGIME_NAME[sat.regime] ?? sat.regime}. The position on the globe is an SGP4 propagation of the CelesTrak element set from ${ageOf(sat.epoch)}.`;
+  document.querySelector('#d-summary').textContent = `${cat?.label ?? 'Object'} in ${REGIME_NAME[sat.regime] ?? sat.regime}. Height and speed come from a public orbit update ${ageOf(sat.epoch)}.`;
   fillSheet(document.querySelector('#d-metrics'), [
-    ['Altitude', live ? formatKm(live.alt, 0) : '…'],
+    ['Height', live ? formatKm(live.alt, 0) : '…'],
     ['Speed', live ? `${live.speed.toFixed(2)} km/s` : '…'],
-    ['Ground track', live ? formatLatLon(live.lat, live.lon) : '…'],
-    ['Period', `${sat.periodMin.toFixed(1)} min`],
+    ['Above', live ? formatLatLon(live.lat, live.lon) : '…'],
+    ['One lap', `${sat.periodMin.toFixed(1)} min`],
   ]);
   fillSheet(document.querySelector('#d-elements'), [
-    ['Apogee', formatKm(sat.apogee, 0)],
-    ['Perigee', formatKm(sat.perigee, 0)],
-    ['Inclination', `${sat.incl.toFixed(2)}°`],
-    ['Eccentricity', sat.ecc.toFixed(6)],
-    ['Semi-major axis', formatKm(sat.semiMajor, 0)],
-    ['Mean motion', `${sat.mm.toFixed(4)} rev/day`],
-    ['RAAN at epoch', `${sat.raan.toFixed(2)}°`],
-    ['Arg. of perigee', `${sat.argp.toFixed(2)}°`],
-    ['Element epoch', epochDate(sat.epoch)?.toISOString().replace('.000Z', 'Z').replace('T', ' ').replace('Z', ' UTC')],
-    ['Epoch age', ageOf(sat.epoch)],
+    ['Highest', formatKm(sat.apogee, 0)],
+    ['Lowest', formatKm(sat.perigee, 0)],
+    ['Tilt', `${sat.incl.toFixed(2)}°`],
+    ['How oval', sat.ecc.toFixed(6)],
+    ['Path size', formatKm(sat.semiMajor, 0)],
+    ['Laps a day', sat.mm.toFixed(4)],
+    ['Equator cross', `${sat.raan.toFixed(2)}°`],
+    ['Low-point angle', `${sat.argp.toFixed(2)}°`],
+    ['Data from', epochDate(sat.epoch)?.toISOString().replace('.000Z', 'Z').replace('T', ' ').replace('Z', ' UTC')],
+    ['Data age', ageOf(sat.epoch)],
   ]);
 }
 
@@ -461,7 +462,7 @@ async function loadSatcat(sat) {
   const host = document.querySelector('#d-satcat');
   host.replaceChildren();
   status.hidden = false;
-  status.textContent = 'Opening the satellite catalog…';
+  status.textContent = 'Looking up the public record…';
   state.satcatFor = sat.norad;
   try {
     const res = await fetch(`/celestrak/satcat/records.php?CATNR=${sat.norad}&FORMAT=json`);
@@ -483,18 +484,18 @@ async function loadSatcat(sat) {
       ['Owner', owner],
       ['Launch', rec.LAUNCH_DATE || '—'],
       ['Launch site', site],
-      ['Orbit center', center],
-      ['Catalog period', rec.PERIOD ? `${rec.PERIOD} min` : '—'],
-      ['Catalog apogee', rec.APOGEE != null && rec.APOGEE !== '' ? `${rec.APOGEE} km` : '—'],
-      ['Catalog perigee', rec.PERIGEE != null && rec.PERIGEE !== '' ? `${rec.PERIGEE} km` : '—'],
-      ['Radar cross section', Number.isFinite(rcs) ? `${rcs.toLocaleString('en-US', { maximumFractionDigits: 1 })} m²` : '—'],
+      ['Circles', center],
+      ['One lap', rec.PERIOD ? `${rec.PERIOD} min` : '—'],
+      ['Highest', rec.APOGEE != null && rec.APOGEE !== '' ? `${rec.APOGEE} km` : '—'],
+      ['Lowest', rec.PERIGEE != null && rec.PERIGEE !== '' ? `${rec.PERIGEE} km` : '—'],
+      ['Radar size', Number.isFinite(rcs) ? `${rcs.toLocaleString('en-US', { maximumFractionDigits: 1 })} m²` : '—'],
     ];
     if (rec.DECAY_DATE) rows.push(['Decay', rec.DECAY_DATE]);
     fillSheet(host, rows);
   } catch {
     if (state.satcatFor !== sat.norad) return;
     status.hidden = false;
-    status.textContent = 'No catalog record for this object.';
+    status.textContent = 'No public record for this object.';
   }
 }
 
@@ -1039,7 +1040,7 @@ function resetVisibility() {
   visToken += 1;
   if (!els.visList) return;
   els.visList.replaceChildren();
-  els.visStatus.textContent = 'The next times it is at least 10° above the place in Overhead.';
+  els.visStatus.textContent = 'The next times it is high enough to see from the place in Overhead.';
 }
 
 function utcStamp(ms) {
@@ -1348,6 +1349,7 @@ document.querySelector('#passes-toggle').addEventListener('click', () => {
 document.querySelector('#help-toggle').addEventListener('click', () => {
   setHelp(document.documentElement.dataset.help !== 'open');
 });
+bindSpaceSound(document.querySelector('#sound-toggle'));
 
 els.pause.addEventListener('click', () => {
   state.paused = !state.paused;

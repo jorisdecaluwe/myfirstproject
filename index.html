@@ -9,7 +9,7 @@
       content="A live atlas of satellites, stations, and debris orbiting Earth. Filter the catalog and inspect any object."
     />
     <link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?v=19" />
+    <link rel="stylesheet" href="src/style.css?v=28" />
     <script type="importmap">
       {
         "imports": {
@@ -29,16 +29,17 @@
         <button type="button" id="filters-toggle" class="menu-toggle" aria-expanded="true" aria-controls="filters" title="Search and choose what is drawn">Globe</button>
         <button type="button" id="passes-toggle" class="menu-toggle" aria-expanded="false" aria-controls="passes" title="What passes over a place, and if the sky is clear">Overhead</button>
         <button type="button" id="help-toggle" class="menu-toggle" aria-expanded="false" aria-controls="help" title="What the words and buttons mean">Help</button>
+        <button type="button" id="sound-toggle" class="menu-toggle" aria-pressed="true" title="Ambient video is on, at a low volume. Click to turn it off.">Sound</button>
       </div>
 
       <div class="filters" id="filters">
         <div class="section-head">
           <h2>On the globe</h2>
         </div>
-        <p class="hint">Find one object, or choose which groups are drawn.</p>
+        <p class="hint">Type a name such as ISS, or tap a dot on the globe. Help explains the words.</p>
         <label class="search">
           <span>Find an object</span>
-          <input id="search" type="search" placeholder="Name, NORAD id, or 1998-067A" autocomplete="off" />
+          <input id="search" type="search" placeholder="Name or number, such as ISS" autocomplete="off" />
         </label>
         <div class="actions search-actions">
           <button type="button" id="search-selected" disabled>Selected object</button>
@@ -50,7 +51,7 @@
         <div id="filter-hits" class="filter-hits" hidden></div>
         <div class="filter-block">
           <div class="section-head">
-            <h2>Collection</h2>
+            <h2>Groups</h2>
             <div class="text-buttons">
               <button type="button" id="cat-all">All</button>
               <button type="button" id="cat-none">None</button>
@@ -75,7 +76,7 @@
         <div class="section-head">
           <h2>Overhead</h2>
         </div>
-        <p class="hint">What rises at least 10° above a place. Geostationary satellites stay put, so they are skipped.</p>
+        <p class="hint">What rises high enough to see above a place, at least 10° over the horizon. Satellites that stay fixed in the sky are skipped.</p>
         <div class="section-head">
           <h2>Place</h2>
         </div>
@@ -181,8 +182,15 @@
           <h2>An object card</h2>
         </div>
         <p class="hint">Tap a point on the globe, or a name in a list, to open the card.</p>
-        <p class="hint">Fly to moves the camera there and leaves the clock alone. Follow locks the view on the object. When overhead lists the next times it is at least 10° up from the place in Overhead.</p>
-        <p class="hint">More about this object opens that object's page on N2YO.</p>
+        <p class="hint">Fly to moves the camera there and leaves the clock alone. Follow locks the view on the object. When overhead lists the next times it is high enough to see from the place in Overhead.</p>
+        <p class="hint">More about this object opens a public page with the same catalog number.</p>
+        <p class="hint"><strong>Height</strong> is how far the object is above the ground right now. <strong>Above</strong> is the spot on Earth it is over. <strong>One lap</strong> is how long one orbit takes.</p>
+        <p class="hint"><strong>Highest</strong> and <strong>Lowest</strong> are the top and bottom of the path. <strong>Tilt</strong> is how far the path leans from the equator. <strong>How oval</strong> is zero for a circle. <strong>Data age</strong> is how old the public orbit update is.</p>
+
+        <div class="section-head">
+          <h2>Sound</h2>
+        </div>
+        <p class="hint">Sound plays a quiet space-ambient video from YouTube, at a low volume. The small player stays visible. Click Sound to pause it for this visit. A new visit starts it again. If a browser holds the sound back, it begins on the first click or tap.</p>
 
         <div class="section-head">
           <h2>The clock</h2>
@@ -195,7 +203,7 @@
         <header class="brand">
           <p class="eyebrow">Live orbital atlas</p>
           <h1>Orbi<em>ta</em></h1>
-          <p class="lede">Satellites, stations, and debris, propagated from the public catalog and drawn around Earth.</p>
+          <p class="lede">Satellites, stations, and debris, drawn around Earth from a public list of orbits.</p>
         </header>
 
         <section>
@@ -268,15 +276,15 @@
           <button type="button" id="follow">Follow</button>
           <button type="button" id="d-visible">When overhead</button>
         </div>
-        <p class="hint" id="d-vis-status">The next times it is at least 10° above the place in Overhead.</p>
+        <p class="hint" id="d-vis-status">The next times it is high enough to see from the place in Overhead.</p>
         <div id="d-vis-list" class="pass-list"></div>
         <p class="hint" id="d-summary"></p>
         <dl class="metrics" id="d-metrics"></dl>
         <svg id="schematic" class="schematic" viewBox="0 0 220 128" aria-hidden="true"></svg>
-        <h3>Orbital elements</h3>
+        <h3>The path</h3>
         <dl class="sheet" id="d-elements"></dl>
-        <h3>Catalog record</h3>
-        <p class="hint" id="d-cat-status">Opening the satellite catalog…</p>
+        <h3>Public record</h3>
+        <p class="hint" id="d-cat-status">Looking up the public record…</p>
         <dl class="sheet" id="d-satcat"></dl>
       </article>
 
@@ -287,8 +295,12 @@
 
       <div class="tooltip" id="tooltip" hidden></div>
 
+      <div class="ambient" id="ambient">
+        <div id="ambient-player"></div>
+      </div>
+
       <div class="dock">
-        <time id="clock">—</time>
+        <time id="clock" title="Simulated time in UTC, the world’s shared clock. 1× matches real time.">—</time>
         <div class="dock-tools">
           <button type="button" id="pause" aria-pressed="false">Pause</button>
           <div class="speeds" id="speeds">
@@ -315,6 +327,6 @@
         </div>
       </div>
     </div>
-    <script type="module" src="src/main.js?v=19"></script>
+    <script type="module" src="src/main.js?v=29"></script>
   </body>
 </html>

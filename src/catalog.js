@@ -20,10 +20,10 @@ export const CATEGORIES = [
 ];
 
 export const ORBITS = [
-  { id: 'leo', label: 'LEO', hint: 'Under 2,000 km' },
-  { id: 'meo', label: 'MEO', hint: 'Navigation altitudes' },
-  { id: 'geo', label: 'GEO', hint: 'Geosynchronous ring' },
-  { id: 'heo', label: 'HEO', hint: 'Highly elliptical' },
+  { id: 'leo', label: 'LEO', hint: 'Low, under 2,000 km' },
+  { id: 'meo', label: 'MEO', hint: 'Medium, navigation' },
+  { id: 'geo', label: 'GEO', hint: 'Stays over one spot' },
+  { id: 'heo', label: 'HEO', hint: 'A long oval' },
 ];
 
 const PRIORITY = Object.fromEntries(CATEGORIES.map((c, i) => [c.id, i]));
